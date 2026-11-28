@@ -97,3 +97,25 @@ struct SystemFontResourceData {
         return *this;
     }
 };
+
+struct SystemFontConfig {
+    String name{};
+    unsigned short defaultSize = 12;
+    String resourceName{};
+};
+
+struct BitmapFontConfig {
+    String name{};
+    unsigned short size = 0;
+    String resourceName{};
+};
+
+struct FontSystemConfig : ISystemConfig {
+    unsigned char defaultSystemFontCount = 0;
+    SystemFontConfig* systemFontConfigs = nullptr;
+    unsigned char defaultBitmapFontCount = 0;
+    BitmapFontConfig* bitmapFontConfigs = nullptr;
+    unsigned char maxSystemFonts = 0;
+    unsigned char maxBitmapFonts = 0;
+    bool bAutoRelease = false;
+};

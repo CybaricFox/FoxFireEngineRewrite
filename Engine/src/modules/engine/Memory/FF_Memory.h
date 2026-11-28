@@ -16,6 +16,7 @@
 
 #include "DynamicAllocator.h"
 #include "src/defines.h"
+#include "src/modules/engine/Core/ISystem.h"
 #include "src/modules/engine/Threads/Mutex.h"
 
 /**
@@ -54,11 +55,11 @@ struct MemoryStats {
     unsigned long taggedAllocations[MAX_TAGS]{};
 };
 
-struct MemoryConfig {
+struct MemoryConfig : ISystemConfig{
     unsigned long totalAllocationSize = 0;
 };
 
-class FOXFIRE_API FF_Memory {
+class FOXFIRE_API FF_Memory final : public ISystem{
 private:;
     static FF_Memory* memorySystem;
 
@@ -69,13 +70,11 @@ private:;
     DynamicAllocator allocator{};
     Mutex allocationMutex{};
 
-    FF_Memory() = default;
-
     static String getStringFromTag(unsigned long tag);
     static String getUnitForSize(ULong size, float& outAmount);
 
 public:
-    ~FF_Memory() = default;
+    explicit FF_Memory(const ULong size) : ISystem(size){}
 
     /**
      * @brief Zeros out an area of memory.
@@ -119,8 +118,9 @@ public:
     static String getMemoryUsage();
     static bool getSizeAndAlignment(void* memory, ULong& size, unsigned short& alignment);
 
-    static bool initialize(MemoryConfig config);
-    static void shutdown();
+    static FF_Memory* initialize(ISystemConfig* systemConfig);
+    bool initializeSystem(ISystemConfig* systemConfig) override {return true;}
+    void shutdownSystem() override;
 
     /**
      * @brief Gets the number of allocations that are currently stored in memory.

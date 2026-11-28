@@ -12,20 +12,14 @@
 
 #pragma once
 
-#include "Consoles/DebugConsole.h"
 #include "../Library/Clock.h"
-#include "Platform.h"
 #include "GameInstance.h"
 #include "foxfire_export.h"
-#include "MasterConsole.h"
 #include "Metrics.h"
-#include "../Input/InputSystem.h"
-#include "src/modules/engine/ECS/EntityComponentSystem.h"
-#include "src/modules/engine/Library/FoxfireVar.h"
-#include "src/modules/engine/Renderer/MasterRenderSystem.h"
+#include "SystemManager.h"
+#include "src/modules/engine/Renderer/RenderSystem.h"
 #include "src/modules/engine/Threads/JobSystem.h"
 
-#define MAX_THREAD_COUNT 15
 #define AVERAGE_COUNT 30 //How many frames should pass before taking the average frames per ms?
 
 /**
@@ -33,20 +27,10 @@
  */
 class FOXFIRE_API Engine {
 private:
+    SystemManager systemManager{};
+
     /** @brief Handler for the log file */
     FileHandler logHandler{};
-    /** @brief Handles OS-specific variables */
-    Platform platform{};
-    /** @brief Handles resource loading and management */
-    ResourceSystem resourceSystem{};
-    /** @brief Handles user input handling. Input systems interface with this */
-    EngineEvents engineEventsSystem{};
-    /**
-     * @brief Controls multithreading.
-     */
-    JobSystem jobSystem{};
-
-    FoxfireVar foxfireVars{};
 
     /** @brief Pointer to the derived game class set by the user. */
     Engine* engine = nullptr;
@@ -58,34 +42,25 @@ private:
     /** @brief Whether the engine has finished initialization. */
     bool bIsInitialized = false;
 
-    /**
-     * @brief Initializes FF_Memory and the Linear Allocator
-     */
-    bool initializeMemory();
-
 protected:
+    InputSystem* inputSystem = nullptr;
+    Platform* platform = nullptr;
+    JobSystem* jobSystem = nullptr;
+    RenderSystem* renderSystem = nullptr;
     /** @brief The amount of time the previous frame took */
     double lastTime = 0;
 
     //Protected Systems
     /** @brief Calculates system time */
     Clock clock{};
-    /** @brief Handles the Component system */
-    EntityComponentSystem ECSSystem{};
-    /** @brief Controls All Rendering.*/
-    MasterRenderSystem masterRenderSystem{};
 
     //Holds config data
     /** @brief Holds Game-specific config data */
     GameInstance gameInstance{};
 
-    InputSystem inputSystem{};
-
     LinearAllocator frameAllocator{};
 
     Metrics engineMetrics{};
-
-    MasterConsole masterConsole{};
 
     /**
      * @brief Quits the application when called.

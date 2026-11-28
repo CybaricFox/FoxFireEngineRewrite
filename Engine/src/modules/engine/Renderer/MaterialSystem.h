@@ -14,14 +14,13 @@
 
 #include <foxfire_export.h>
 
-#include "TextureSystem.h"
 #include "ShaderSystem.h"
 #include "src/defines.h"
 #include "src/modules/engine/Resources/EngineResourceTypes.h"
 
 #define DEFAULT_MATERIAL_NAME "default"
 
-struct MaterialSystemConfig {
+struct MaterialSystemConfig : ISystemConfig{
     unsigned int maxMaterialCount = 0;
 };
 
@@ -50,11 +49,9 @@ struct UIShaderUniformLocations {
 /**
  * @brief Abstract class that controls materials
  */
-class FOXFIRE_API MaterialSystem {
+class FOXFIRE_API MaterialSystem final : public ISystem{
 private:
-    static MaterialSystem* instance;
-
-    IRendererBackend* backendRef = nullptr;
+    ShaderSystem* shaderSystem = nullptr;
 
     MaterialSystemConfig config{};
     Material defaultMaterial{};
@@ -69,21 +66,24 @@ private:
     void destroyMaterial(Material& material) const;
 
 public:
-     bool initialize(MaterialSystemConfig materialSystemConfig, IRendererBackend *backend);
-     void shutdown();
+    explicit MaterialSystem(const ULong size)
+        : ISystem(size) {
+    }
+     bool initializeSystem(ISystemConfig* newConfig) override;
+     void shutdownSystem() override;
 
     /**
      * @brief Returns the default material.
      * @return
      */
-     static Material& getDefaultMaterial() {return instance->defaultMaterial;}
+     Material& getDefaultMaterial() {return defaultMaterial;}
 
     /**
      * @brief Fetches a material from wherever the user stores it, or creates it if it doesn't exist.
      * @param name Name of the material to fetch.
      * @return The material or default if something goes wrong.
      */
-     static Material& acquireMaterial(const String &name);
+     Material& acquireMaterial(const String &name);
     /**
      * @brief Fetches a material from wherever the user stores it, or creates it if it doesn't exist.
      * @param newConfig Material config data.
@@ -95,7 +95,7 @@ public:
      * @brief Decrements a materials referenceCount and clears it if there are none.
      * @param name Name of the material
      */
-     static void releaseMaterial(const String &name);
+     void releaseMaterial(const String &name);
 
     /**
      * @brief Apply Global UBO to materials
@@ -108,7 +108,7 @@ public:
      * @param renderMode (Editor Only) Mode to render
      * @return false on failure
      */
-     static bool applyGlobal(unsigned int shaderId, unsigned long frameNumber, Mat4 *projection, Mat4 *view, Vector4f *ambientColor, Vector3f *viewPosition, unsigned int renderMode);
+     bool applyGlobal(unsigned int shaderId, unsigned long frameNumber, Mat4 *projection, Mat4 *view, Vector4f *ambientColor, Vector3f *viewPosition, unsigned int renderMode) const;
 
     /**
      * @brief Apply Instance UBO to material
@@ -116,7 +116,7 @@ public:
      * @param update Whether the instance UBO should be updated (Once per frame)
      * @return false on failure
      */
-     static bool applyInstance(Material& material, bool update);
+     bool applyInstance(Material& material, bool update) const;
 
     /**
      * @brief Apply local UBO to material
@@ -124,5 +124,5 @@ public:
      * @param model Model of the object
      * @return false on failure
      */
-     static bool applyLocal(const Material &material, Mat4 *model);
+     bool applyLocal(const Material &material, Mat4 *model) const;
 };

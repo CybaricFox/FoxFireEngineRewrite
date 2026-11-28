@@ -8,16 +8,14 @@
 
 #include "src/modules/engine/Library/StringUtils.h"
 
-MasterConsole* MasterConsole::instance = nullptr;
-
-void MasterConsole::initialize() {
-    instance = this;
-
+bool MasterConsole::initializeSystem(ISystemConfig *config) {
     consoles = static_cast<IConsole **>(FF_Memory::ff_allocate_raw(sizeof(IConsole*) * MAX_CONSOLE_COUNT, ARRAY));
     commands.initialize(0);
+
+    return true;
 }
 
-void MasterConsole::shutdown() {
+void MasterConsole::shutdownSystem() {
     for (unsigned int i = 0; i < MAX_CONSOLE_COUNT; i++) {
         if (consoles[i]) {
             consoles[i]->shutdown();
@@ -26,23 +24,18 @@ void MasterConsole::shutdown() {
 
     FF_Memory::ff_free_raw(consoles, sizeof(IConsole*) * MAX_CONSOLE_COUNT, ARRAY);
     commands.shutdown();
-
-    instance = nullptr;
 }
 
 void MasterConsole::registerConsole(IConsole *console) {
-    assert(instance->consoleCount + 1 < MAX_CONSOLE_COUNT && "Max number of consoles exceeded");
+    assert(consoleCount + 1 < MAX_CONSOLE_COUNT && "Max number of consoles exceeded");
 
-    instance->consoles[instance->consoleCount] = console;
-    instance->consoleCount++;
+    consoles[consoleCount] = console;
+    consoleCount++;
 }
 
 void MasterConsole::writeLine(const LogLevel level, const String &message) {
-    //This can be called prior to initialization so check the instance state.
-    if (!instance) return;
-
-    for (unsigned int i = 0; i < instance->consoleCount; i++) {
-        instance->consoles[i]->write(level, message);
+    for (unsigned int i = 0; i < consoleCount; i++) {
+        consoles[i]->write(level, message);
     }
 }
 
@@ -53,14 +46,14 @@ bool MasterConsole::registerCommand(const String &name, const unsigned char argu
         return false;
     }
 
-    for (unsigned int i = 0; i < instance->commands.getLength(); i++) {
-        if (name == instance->commands[i].name) {
+    for (unsigned int i = 0; i < commands.getLength(); i++) {
+        if (name == commands[i].name) {
             Logger::logError("Command " + name + " already exists!");
             return false;
         }
     }
 
-    ConsoleCommand& command = *instance->commands.emplace();
+    ConsoleCommand& command = *commands.emplace();
     command.argumentCount = argumentCount;
     command.function = function;
     command.name = name;
@@ -79,13 +72,13 @@ bool MasterConsole::executeCommand(String commandLine) {
         return false;
     }
 
-    instance->writeLine(INFO, commandLine);
+    writeLine(INFO, commandLine);
 
     bool error = false;
     bool commandFound = false;
 
-    for (unsigned int i = 0; i < instance->commands.getLength(); i++) {
-        ConsoleCommand& command = instance->commands[i];
+    for (unsigned int i = 0; i < commands.getLength(); i++) {
+        ConsoleCommand& command = commands[i];
         if (command.name == args[0]) {
             commandFound = true;
             const unsigned char argumentCount = args.getLength() - 1;

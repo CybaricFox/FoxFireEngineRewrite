@@ -6,9 +6,10 @@
 
 #include "src/modules/engine/ECS/EntityComponentSystem.h"
 #include "src/modules/engine/ECS/Engine_Components/Mesh.h"
+#include "src/modules/engine/ECS/Engine_ECS_Systems/CameraSystem.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/CameraUtils.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/TransformUtils.h"
-#include "src/modules/engine/Renderer/MasterRenderSystem.h"
+#include "src/modules/engine/Renderer/RenderSystem.h"
 #include "src/modules/engine/Renderer/RenderPacketTypes.h"
 
 void WorldRenderView::onDebugEvent() {
@@ -77,26 +78,26 @@ bool WorldRenderView::initialize(const unsigned long newSize) {
     IRenderView::initialize(newSize);
     String shaderName = "Fox_Fire_Material_Shader";
     Resource configResource{};
-    if (!ResourceSystem::load(shaderName, RESOURCE_TYPE_SHADER, configResource)) {
+    if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(shaderName, RESOURCE_TYPE_SHADER, configResource)) {
         Logger::logError("Failed to load material shader.");
         return false;
     }
 
     ShaderConfig& config = *static_cast<ShaderConfig *>(configResource.data);
-    if (!ShaderSystem::createShader(config, renderpasses[0])) {
+    if (!SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->createShader(config, renderpasses[0])) {
         Logger::logError("Failed to create material shader.");
         return false;
     }
 
-    ResourceSystem::unload(configResource);
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(configResource);
 
-    shader = ShaderSystem::getShader(!customShaderName.isEmpty() ? customShaderName : shaderName);
+    shader = SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getShader(!customShaderName.isEmpty() ? customShaderName : shaderName);
     nearClip = 0.1f;
     farClip = 1000;
     fov = FF_Math::degreesToRadians(45.0f);
     projectionMatrix = MatrixUtils::perspective(fov, 1280.0f / 720.0f, nearClip, farClip);
     ambientColor = {0.25f, 0.25f, 0.25f, 1};
-    worldCamera = CameraSystem::getDefaultCamera();
+    worldCamera = SystemManager::getSystem<CameraSystem>(SYSTEM_TYPE_CAMERA)->getDefaultCamera();
     return true;
 }
 
@@ -171,15 +172,20 @@ bool WorldRenderView::render(RenderViewPacket &outPacket, const unsigned long fr
 
     for (unsigned int j = 0; j < renderpassCount; j++) {
         Renderpass& renderpass = renderpasses[j];
-        if (!MasterRenderSystem::beginRenderpass(renderpass, renderpass.getRenderTarget(renderTargetIndex))) {
+
+        RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
+        ShaderSystem& shaderSystem = *SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER);
+        MaterialSystem& materialSystem = *SystemManager::getSystem<MaterialSystem>(SYSTEM_TYPE_MATERIAL);
+
+        if (!renderSystem.beginRenderpass(renderpass, renderpass.getRenderTarget(renderTargetIndex))) {
             Logger::logError("Failed to begin material render pass.");
             return false;
         }
-        if (!ShaderSystem::use(shaderId)) {
+        if (!shaderSystem.use(shaderId)) {
             Logger::logError("Failed to use material shader.");
             return false;
         }
-        if (!MaterialSystem::applyGlobal(shaderId, frameNumber, &outPacket.projectionMatrix, &outPacket.viewMatrix, &outPacket.ambientColor, &outPacket.viewPosition, renderMode)) {
+        if (!materialSystem.applyGlobal(shaderId, frameNumber, &outPacket.projectionMatrix, &outPacket.viewMatrix, &outPacket.ambientColor, &outPacket.viewPosition, renderMode)) {
             Logger::logError("Failed to apply globals for material shader.");
             return false;
         }
@@ -191,28 +197,28 @@ bool WorldRenderView::render(RenderViewPacket &outPacket, const unsigned long fr
             if (outPacket.geometries[i].geometry->material) {
                 material = outPacket.geometries[i].geometry->material;
             } else {
-                material = &MaterialSystem::getDefaultMaterial();
+                material = &materialSystem.getDefaultMaterial();
             }
 
             bool needsUpdate = material->frameNumber != frameNumber;
 
-            if (!MaterialSystem::applyInstance(*material, needsUpdate)) {
+            if (!materialSystem.applyInstance(*material, needsUpdate)) {
                 Logger::logWarn("Failed to apply material " + material->name + " to material apply instance.");
                 continue;
             }
 
             material->frameNumber = frameNumber;
 
-            if (!MaterialSystem::applyLocal(*material, &outPacket.geometries[i].model)) {
+            if (!materialSystem.applyLocal(*material, &outPacket.geometries[i].model)) {
                 Logger::logWarn("Failed to apply material " + material->name + " to material apply local.");
                 continue;
             }
 
             //In this case, the default material has the default texture.
-            MasterRenderSystem::drawGeometry(outPacket.geometries[i]);
+            renderSystem.drawGeometry(outPacket.geometries[i]);
         }
 
-        if (!MasterRenderSystem::endRenderpass(renderpass)) {
+        if (!renderSystem.endRenderpass(renderpass)) {
             Logger::logError("Failed to end material render pass.");
             return false;
         }

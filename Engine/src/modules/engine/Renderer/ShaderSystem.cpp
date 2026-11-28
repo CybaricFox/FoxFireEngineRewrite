@@ -4,15 +4,12 @@
 
 #include "ShaderSystem.h"
 
+#include "RenderSystem.h"
 #include "TextureSystem.h"
 
-ShaderSystem* ShaderSystem::instance = nullptr;
-
-bool ShaderSystem::initialize(const ShaderSystemConfig newConfig, IRendererBackend *backend) {
-    instance = this;
-
-    backendRef = backend;
-
+bool ShaderSystem::initializeSystem(ISystemConfig *systemConfig) {
+    const ShaderSystemConfig& newConfig = *reinterpret_cast<ShaderSystemConfig*>(systemConfig);
+    
     if (newConfig.maxShaderCount < 512) {
         if (newConfig.maxShaderCount == 0) {
             Logger::logError("Shader system must have a max shader count greater than 0!");
@@ -28,18 +25,15 @@ bool ShaderSystem::initialize(const ShaderSystemConfig newConfig, IRendererBacke
     return true;
 }
 
-void ShaderSystem::shutdown() {
+void ShaderSystem::shutdownSystem() {
     for (Shader* shader : assets.getAssetsAsArray()) {
         destroyShader(*shader);
     }
     assets.shutdown();
-
-    backendRef = nullptr;
-    instance = nullptr;
 }
 
 unsigned int ShaderSystem::getId(const String &shaderName) {
-    const unsigned int shaderId = instance->assets.getAssetIndex(shaderName);
+    const unsigned int shaderId = assets.getAssetIndex(shaderName);
 
     if (shaderId == INVALID_ID_U32) {
         Logger::logError("There is no registered shader named " + shaderName);
@@ -50,15 +44,15 @@ unsigned int ShaderSystem::getId(const String &shaderName) {
 }
 
 Shader *ShaderSystem::getShader(const unsigned int shaderId) {
-    if (shaderId >= instance->config.maxShaderCount || instance->assets.getAssetAtIndex(shaderId)->getId() == INVALID_ID_U32) {
+    if (shaderId >= config.maxShaderCount || assets.getAssetAtIndex(shaderId)->getId() == INVALID_ID_U32) {
         return nullptr;
     }
 
-    return instance->assets.getAssetAtIndex(shaderId);
+    return assets.getAssetAtIndex(shaderId);
 }
 
 Shader *ShaderSystem::getShader(const String &shaderName) {
-    const unsigned int shaderId = instance->getId(shaderName);
+    const unsigned int shaderId = getId(shaderName);
     if (shaderId != INVALID_ID_U32) {
         return getShader(shaderId);
     }
@@ -82,9 +76,9 @@ unsigned short ShaderSystem::getUniformIndex(Shader &shader, const String &unifo
 }
 
 bool ShaderSystem::createShader(ShaderConfig &shaderConfig, Renderpass &renderpass) {
-    Shader* shader = instance->assets.createAsset(shaderConfig.name, false);
+    Shader* shader = assets.createAsset(shaderConfig.name, false);
 
-    if (!shader->initializeShader(shaderConfig, instance->assets.getAssetIndex(shaderConfig.name))) {
+    if (!shader->initializeShader(shaderConfig, assets.getAssetIndex(shaderConfig.name))) {
         Logger::logError("Shader could not be initialized.");
         return false;
     }
@@ -92,14 +86,14 @@ bool ShaderSystem::createShader(ShaderConfig &shaderConfig, Renderpass &renderpa
     shader->setState(SHADER_STATE_NOT_INITIALIZED);
 
     for (unsigned int i = 0; i < shaderConfig.attributeCount; i++) {
-        instance->addAttribute(*shader, shaderConfig.attributes[i]);
+        addAttribute(*shader, shaderConfig.attributes[i]);
     }
 
     for (unsigned int i = 0; i < shaderConfig.uniformCount; i++) {
         if (shaderConfig.uniforms[i].type == SHADER_UNIFORM_TYPE_SAMPLER) {
-            instance->addSampler(*shader, shaderConfig.uniforms[i]);
+            addSampler(*shader, shaderConfig.uniforms[i]);
         } else {
-            instance->addUniform(*shader, shaderConfig.uniforms[i]);
+            addUniform(*shader, shaderConfig.uniforms[i]);
         }
     }
 
@@ -113,13 +107,13 @@ bool ShaderSystem::createShader(ShaderConfig &shaderConfig, Renderpass &renderpa
     shader->setFlags(flags);
 
 
-    if (!instance->backendRef->createShader(*shader, shaderConfig, renderpass, shaderConfig.stageCount, shaderConfig.stageFileNames, shaderConfig.stages)) {
+    if (!renderSystem->createShader(*shader, shaderConfig, renderpass, shaderConfig.stageCount, shaderConfig.stageFileNames, shaderConfig.stages)) {
         Logger::logError("Failed to create shader.");
         return false;
     }
     shader->ensureAttributeAlignment();
 
-    if (!instance->backendRef->initializeShader(*shader)) {
+    if (!renderSystem->initializeShader(*shader)) {
         Logger::logError("Failed to initialize shader: " + shaderConfig.name);
         return false;
     }
@@ -135,15 +129,15 @@ bool ShaderSystem::use(const String &name) {
 }
 
 bool ShaderSystem::use(const unsigned int shaderId) {
-    if (instance->currentShaderId != shaderId) {
+    if (currentShaderId != shaderId) {
         Shader* nextShader = getShader(shaderId);
         if (nextShader == nullptr) return false;
-        instance->currentShaderId = shaderId;
-        if (!instance->backendRef->useShader(*nextShader)) {
+        currentShaderId = shaderId;
+        if (!renderSystem->useShader(*nextShader)) {
             Logger::logError("Failed to use shader " + nextShader->getName());
             return false;
         }
-        if (!instance->backendRef->bindShaderGlobals(*nextShader)) {
+        if (!renderSystem->bindShaderGlobals(*nextShader)) {
             Logger::logError("Failed to bind globals for shader " + nextShader->getName());
             return false;
         }
@@ -163,23 +157,23 @@ bool ShaderSystem::setUniform(const String &uniformName, void *value) {
 }
 
 bool ShaderSystem::setUniform(const unsigned short index, void *value) {
-    Shader& shader = *instance->assets.getAssetAtIndex(instance->currentShaderId);
+    Shader& shader = *assets.getAssetAtIndex(currentShaderId);
     ShaderUniform& uniform = shader.getUniform(index);
     if (shader.getBoundScope() != uniform.scope) {
         switch (uniform.scope) {
             case SHADER_SCOPE_GLOBAL: {
-                instance->backendRef->bindShaderGlobals(shader);
+                renderSystem->bindShaderGlobals(shader);
                 break;
             }
             case SHADER_SCOPE_INSTANCE: {
-                instance->backendRef->bindShaderInstance(shader, shader.getBoundInstanceId());
+                renderSystem->bindShaderInstance(shader, shader.getBoundInstanceId());
                 break;
             }
             default: break;
         }
     }
 
-    return instance->backendRef->setUniform(shader, uniform, value);
+    return renderSystem->setUniform(shader, uniform, value);
 }
 
 bool ShaderSystem::setSampler(const String &samplerName, Texture &texture) {
@@ -191,17 +185,17 @@ bool ShaderSystem::setSampler(const unsigned short index, Texture &texture) {
 }
 
 bool ShaderSystem::applyGlobal() {
-    return instance->backendRef->applyShaderGlobals(*instance->assets.getAssetAtIndex(instance->currentShaderId));
+    return renderSystem->applyShaderGlobals(*assets.getAssetAtIndex(currentShaderId));
 }
 
 bool ShaderSystem::applyInstance(const bool update) {
-    return instance->backendRef->applyShaderInstance(*instance->assets.getAssetAtIndex(instance->currentShaderId), update);
+    return renderSystem->applyShaderInstance(*assets.getAssetAtIndex(currentShaderId), update);
 }
 
 bool ShaderSystem::bindInstance(const unsigned int instanceId) {
-    Shader& shader = *instance->assets.getAssetAtIndex(instance->currentShaderId);
+    Shader& shader = *assets.getAssetAtIndex(currentShaderId);
     shader.setBoundInstanceId(instanceId);
-    instance->backendRef->bindShaderInstance(shader, instanceId);
+    renderSystem->bindShaderInstance(shader, instanceId);
 
     return true;
 }
@@ -283,13 +277,13 @@ bool ShaderSystem::addSampler(Shader &shader, const ShaderUniformConfig &uniform
         defaultMap.repeatV = TEXTURE_REPEAT;
         defaultMap.repeatW = TEXTURE_REPEAT;
         defaultMap.use = TEXTURE_USE_UNKNOWN;
-        if (!backendRef->acquireTextureMapResources(defaultMap)) {
+        if (!renderSystem->acquireTextureMapResources(defaultMap)) {
             Logger::logError("Failed to acquire global texture map resources during shader creation.");
             return false;
         }
         const auto map = FF_Memory::ff_allocate<TextureMap>(RENDER);
         *map = defaultMap;
-        map->texture = &TextureSystem::getDefaultDiffuseTexture();
+        map->texture = &SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->getDefaultDiffuseTexture();
         shader.addGlobalTextureMap(map);
 
     } else {
@@ -388,7 +382,7 @@ bool ShaderSystem::isUniformStateValid(const Shader &shader) {
 }
 
 void ShaderSystem::destroyShader(Shader &shader) const {
-    backendRef->destroyShader(shader);
+    renderSystem->destroyShader(shader);
     shader.setState(SHADER_STATE_NOT_CREATED);
     shader.destroyTextureMaps();
     shader.clearName();

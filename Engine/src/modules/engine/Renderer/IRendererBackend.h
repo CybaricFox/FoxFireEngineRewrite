@@ -35,14 +35,8 @@ private:
     /** @brief Current frame*/
     unsigned long frameNumber = 0;
 
-protected:
-    IRendererBackend() = default;
-    Texture* defaultDiffuseTexture = nullptr;
-    Texture* defaultSpecularTexture = nullptr;
-    Texture* defaultNormalTexture = nullptr;
-
 public:
-    virtual ~IRendererBackend();
+    virtual ~IRendererBackend() = default;
 
     /**
      * @brief Creates the specific backend.

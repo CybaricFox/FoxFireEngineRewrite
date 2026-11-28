@@ -4,6 +4,7 @@
 
 #pragma once
 #include "src/modules/engine/Renderer/IRenderView.h"
+#include "src/modules/engine/Renderer/Shader.h"
 
 /**
  *  @file SkyboxRenderView.h

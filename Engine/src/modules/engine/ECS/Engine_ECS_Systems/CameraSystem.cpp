@@ -4,23 +4,20 @@
 
 #include "CameraSystem.h"
 
+#include "src/modules/engine/Core/SystemManager.h"
 #include "src/modules/engine/ECS/EntityComponentSystem.h"
 #include "src/modules/engine/ECS/Engine_Components/Transform.h"
 
-CameraSystem* CameraSystem::instance = nullptr;
-
-bool CameraSystem::initialize(const CameraSystemConfig systemConfig, EntityComponentSystem *ecs) {
-    instance = this;
+bool CameraSystem::initializeSystem(ISystemConfig* newConfig) {
+    const CameraSystemConfig& systemConfig = *reinterpret_cast<CameraSystemConfig*>(newConfig);
 
     if (systemConfig.maxCameraCount == 0) {
         Logger::logFatal("Camera system config contains a max camera count of 0!");
         return false;
     }
 
-    ecsRef = ecs;
-
     //Create a camera entity and set the default camera
-    Entity* cameraEntity = ecs->createEntityType("Camera_Entity");
+    Entity* cameraEntity = SystemManager::getSystem<EntityComponentSystem>(SYSTEM_TYPE_ECS)->createEntityType("Camera_Entity");
 
     cameraEntity->components.initialize(0, ECS);
     const auto cameraTransform = FF_Memory::ff_allocate<Transform>(ECS);
@@ -30,20 +27,15 @@ bool CameraSystem::initialize(const CameraSystemConfig systemConfig, EntityCompo
     cameraEntity->components.push(cameraComponent);
 
     //Create a default camera. This camera will be used as a fallback.
-    const unsigned int camera = ecsRef->createEntity("Camera_Entity");
+    const unsigned int camera = EntityComponentSystem::createEntity("Camera_Entity");
     defaultId = camera;
 
     return true;
 }
 
-void CameraSystem::shutdown() {
-    instance = nullptr;
-    ecsRef = nullptr;
-}
-
 Camera * CameraSystem::aquireCamera(const unsigned int id) const {
     if (id == defaultId) {
-        auto camera = EntityComponentSystem::getComponent<Camera>(id);
+        const auto camera = EntityComponentSystem::getComponent<Camera>(id);
         camera->referenceCount++;
         return camera;
     }

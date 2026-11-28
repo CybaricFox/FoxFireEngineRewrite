@@ -5,15 +5,16 @@
 #include "FoxfireVar.h"
 
 #include "StringUtils.h"
+#include "src/modules/engine/Core/SystemManager.h"
 
-bool FoxfireVar::initialize() {
+bool FoxfireVar::initializeSystem(ISystemConfig *config) {
     ints.initialize(200);
 
     registerCommands();
     return true;
 }
 
-void FoxfireVar::shutdown() {
+void FoxfireVar::shutdownSystem() {
     ints.shutdown();
 }
 
@@ -72,7 +73,7 @@ void FoxfireVar::setInt(const ConsoleCommandContext context) {
         return;
     }
 
-    MasterConsole::writeLine(INFO, name + " successfully set to " + toString(value));
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->writeLine(INFO, name + " successfully set to " + toString(value));
 }
 
 bool FoxfireVar::createInt(const String &name, const int value) {
@@ -121,7 +122,7 @@ void FoxfireVar::createInt(const ConsoleCommandContext context) {
         return;
     }
 
-    MasterConsole::writeLine(INFO, name + " successfully created with initial value " + toString(value));
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->writeLine(INFO, name + " successfully created with initial value " + toString(value));
 }
 
 void FoxfireVar::printInt(const ConsoleCommandContext context) {
@@ -138,14 +139,14 @@ void FoxfireVar::printInt(const ConsoleCommandContext context) {
         return;
     }
 
-    MasterConsole::writeLine(INFO, "FVINT " + name + ": " + toString(value));
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->writeLine(INFO, "FVINT " + name + ": " + toString(value));
 }
 
 void FoxfireVar::registerCommands() {
-    MasterConsole::registerCommand("create_int", 2, [this](const ConsoleCommandContext context){createInt(context);});
-    MasterConsole::registerCommand("print_int", 1, [this](const ConsoleCommandContext context){printInt(context);});
-    MasterConsole::registerCommand("set_int", 2, [this](const ConsoleCommandContext context){setInt(context);});
-    MasterConsole::registerCommand("print_all_ints", 0, [this](const ConsoleCommandContext context){printAll();});
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("create_int", 2, [this](const ConsoleCommandContext context){createInt(context);});
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("print_int", 1, [this](const ConsoleCommandContext context){printInt(context);});
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("set_int", 2, [this](const ConsoleCommandContext context){setInt(context);});
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("print_all_ints", 0, [this](const ConsoleCommandContext context){printAll();});
 }
 
 void FoxfireVar::printAll() {
@@ -154,6 +155,6 @@ void FoxfireVar::printAll() {
 
         if (entry == nullptr) continue;
 
-        MasterConsole::writeLine(INFO, "FVINT " + entry->name + ": " + toString(entry->value));
+        SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->writeLine(INFO, "FVINT " + entry->name + ": " + toString(entry->value));
     }
 }

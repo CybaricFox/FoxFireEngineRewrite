@@ -46,12 +46,19 @@ void Logger::log(const LogLevel level, const String &message) {
     const String levelString[5] = {"[FATAL]: ", "[SEVERE]: ", "[WARN]: ", "[INFO]: ", "[DEBUG]: "};
 
     //Send all logs to the console as well
-    MasterConsole::writeLine(level, message);
+    MasterConsole* console = SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE);
+    if (!console) {
+        //If ran before console is created, use stdlog.
+        stdLog(level, message.getAsCharString());
+        return;
+    }
+
+    console->writeLine(level, message);
 
     if (level < WARN) {
-        Platform::printConsoleError((levelString[level] + message).getAsCharString(), level);
+        Platform::printConsoleError((levelString[level] + message + "\n").getAsCharString(), level);
     } else {
-        Platform::printConsoleMessage((levelString[level] + message).getAsCharString(), level);
+        Platform::printConsoleMessage((levelString[level] + message + "\n").getAsCharString(), level);
     }
 
     appendLog(levelString[level] + message + "\n");
@@ -61,9 +68,9 @@ void Logger::stdLog(const LogLevel level, const std::string &message) {
     const std::string levelString[5] = {"[FATAL]: ", "[SEVERE]: ", "[WARN]: ", "[INFO]: ", "[DEBUG]: "};
 
     if (level < WARN) {
-        Platform::printConsoleError((levelString[level] + message).c_str(), level);
+        Platform::printConsoleError((levelString[level] + message + '\n').c_str(), level);
     } else {
-        Platform::printConsoleMessage((levelString[level] + message).c_str(), level);
+        Platform::printConsoleMessage((levelString[level] + message + '\n').c_str(), level);
     }
 }
 

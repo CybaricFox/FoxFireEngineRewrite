@@ -4,12 +4,15 @@
 
 #include "PickRenderView.h"
 
+#include "src/modules/engine/ECS/EntityComponentSystem.h"
 #include "src/modules/engine/ECS/Engine_Components/Mesh.h"
+#include "src/modules/engine/ECS/Engine_ECS_Systems/CameraSystem.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/CameraUtils.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/TransformUtils.h"
 #include "src/modules/engine/Library/UUID.h"
-#include "src/modules/engine/Renderer/MasterRenderSystem.h"
+#include "src/modules/engine/Renderer/RenderSystem.h"
 #include "src/modules/engine/Renderer/RenderPacketTypes.h"
+#include "src/modules/engine/Renderer/ShaderSystem.h"
 #include "src/modules/engine/Resources/ResourceSystem.h"
 
 void PickRenderView::onMouseMoved(const EngineInputContext context) {
@@ -20,11 +23,11 @@ void PickRenderView::onMouseMoved(const EngineInputContext context) {
 void PickRenderView::acquireShaderInstances() {
     unsigned int instance = 0;
 
-    if (!MasterRenderSystem::acquireInstanceResources(*uiShaderData.shader, instance, nullptr)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->acquireInstanceResources(*uiShaderData.shader, instance, nullptr)) {
         Logger::logFatal("Pick Render View failed to acquire shader resources for the ui.");
         return;
     }
-    if (!MasterRenderSystem::acquireInstanceResources(*worldShaderData.shader, instance, nullptr)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->acquireInstanceResources(*worldShaderData.shader, instance, nullptr)) {
         Logger::logFatal("Pick Render View failed to acquire shader resources for the world.");
         return;
     }
@@ -35,10 +38,10 @@ void PickRenderView::acquireShaderInstances() {
 
 void PickRenderView::releaseShaderInstances() {
     for (unsigned int i = 0; i < instanceCount; i++) {
-        if (!MasterRenderSystem::releaseInstanceResources(*uiShaderData.shader, i)) {
+        if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->releaseInstanceResources(*uiShaderData.shader, i)) {
             Logger::logWarn("Failed to release shader resources for the ui in pick view.");
         }
-        if (!MasterRenderSystem::releaseInstanceResources(*worldShaderData.shader, i)) {
+        if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->releaseInstanceResources(*worldShaderData.shader, i)) {
             Logger::logWarn("Failed to release shader resources for the world in pick view.");
         }
     }
@@ -54,25 +57,27 @@ bool PickRenderView::initialize(const unsigned long newSize) {
     //UI Shader
     const String uiShaderName = "Fox_Fire_UI_Pick_Shader";
     Resource resource{};
-    if (!ResourceSystem::load(uiShaderName, RESOURCE_TYPE_SHADER, resource)) {
+    if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(uiShaderName, RESOURCE_TYPE_SHADER, resource)) {
         Logger::logError("Failed to load UI pick shader!");
         return false;
     }
 
+    ShaderSystem& shaderSystem = *SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER);
+
     ShaderConfig& config = *static_cast<ShaderConfig *>(resource.data);
-    if (!ShaderSystem::createShader(config, *uiShaderData.renderpass)) {
+    if (!shaderSystem.createShader(config, *uiShaderData.renderpass)) {
         Logger::logError("Failed to create UI pick shader!");
         return false;
     }
 
-    ResourceSystem::unload(resource);
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(resource);
 
-    uiShaderData.shader = ShaderSystem::getShader(uiShaderName);
+    uiShaderData.shader = shaderSystem.getShader(uiShaderName);
 
-    uiShaderData.idColorLocation = ShaderSystem::getUniformIndex(*uiShaderData.shader, "id_color");
-    uiShaderData.modelLocation = ShaderSystem::getUniformIndex(*uiShaderData.shader, "model");
-    uiShaderData.projectionLocation = ShaderSystem::getUniformIndex(*uiShaderData.shader, "projection");
-    uiShaderData.viewLocation = ShaderSystem::getUniformIndex(*uiShaderData.shader, "view");
+    uiShaderData.idColorLocation = shaderSystem.getUniformIndex(*uiShaderData.shader, "id_color");
+    uiShaderData.modelLocation = shaderSystem.getUniformIndex(*uiShaderData.shader, "model");
+    uiShaderData.projectionLocation = shaderSystem.getUniformIndex(*uiShaderData.shader, "projection");
+    uiShaderData.viewLocation = shaderSystem.getUniformIndex(*uiShaderData.shader, "view");
 
     uiShaderData.nearClip = -100;
     uiShaderData.farClip = 100;
@@ -83,25 +88,25 @@ bool PickRenderView::initialize(const unsigned long newSize) {
     //World Shader
     const String worldShaderName = "Fox_Fire_World_Pick_Shader";
     Resource worldResource{};
-    if (!ResourceSystem::load(worldShaderName, RESOURCE_TYPE_SHADER, worldResource)) {
+    if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(worldShaderName, RESOURCE_TYPE_SHADER, worldResource)) {
         Logger::logError("Failed to load UI pick shader!");
         return false;
     }
 
     ShaderConfig& worldConfig = *static_cast<ShaderConfig *>(worldResource.data);
-    if (!ShaderSystem::createShader(worldConfig, *worldShaderData.renderpass)) {
+    if (!shaderSystem.createShader(worldConfig, *worldShaderData.renderpass)) {
         Logger::logError("Failed to create UI pick shader!");
         return false;
     }
 
-    ResourceSystem::unload(worldResource);
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(worldResource);
 
-    worldShaderData.shader = ShaderSystem::getShader(worldShaderName);
+    worldShaderData.shader = shaderSystem.getShader(worldShaderName);
 
-    worldShaderData.idColorLocation = ShaderSystem::getUniformIndex(*worldShaderData.shader, "id_color");
-    worldShaderData.modelLocation = ShaderSystem::getUniformIndex(*worldShaderData.shader, "model");
-    worldShaderData.projectionLocation = ShaderSystem::getUniformIndex(*worldShaderData.shader, "projection");
-    worldShaderData.viewLocation = ShaderSystem::getUniformIndex(*worldShaderData.shader, "view");
+    worldShaderData.idColorLocation = shaderSystem.getUniformIndex(*worldShaderData.shader, "id_color");
+    worldShaderData.modelLocation = shaderSystem.getUniformIndex(*worldShaderData.shader, "model");
+    worldShaderData.projectionLocation = shaderSystem.getUniformIndex(*worldShaderData.shader, "projection");
+    worldShaderData.viewLocation = shaderSystem.getUniformIndex(*worldShaderData.shader, "view");
 
     worldShaderData.nearClip = 0.1f;
     worldShaderData.farClip = 1000;
@@ -110,17 +115,17 @@ bool PickRenderView::initialize(const unsigned long newSize) {
     worldShaderData.view = MatrixUtils::matrixIdentity();
 
     //Register Events
-    EngineEvents::subscribe(MOUSE_MOVED, [this](const EngineInputContext context){onMouseMoved(context);}, "Pick_Render_View");
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(MOUSE_MOVED, [this](const EngineInputContext context){onMouseMoved(context);}, "Pick_Render_View");
 
     return IRenderView::initialize(newSize);
 }
 
 void PickRenderView::shutdown() {
-    EngineEvents::unsubscribe(MOUSE_MOVED, "Pick_Render_View");
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->unsubscribe(MOUSE_MOVED, "Pick_Render_View");
 
     releaseShaderInstances();
-    MasterRenderSystem::destroyTexture(colorTargetAttachmentTexture);
-    MasterRenderSystem::destroyTexture(depthTargetAttachmentTexture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->destroyTexture(colorTargetAttachmentTexture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->destroyTexture(depthTargetAttachmentTexture);
 
     bIsInstanceUpdated.shutdown();
 
@@ -151,7 +156,7 @@ bool PickRenderView::buildPacket(void *data, RenderViewPacket &outPacket, Linear
 
     outPacket.geometries.initialize(0);
     outPacket.renderView = this;
-    Camera& camera = *EntityComponentSystem::getComponent<Camera>(CameraSystem::getDefaultCamera());
+    Camera& camera = *EntityComponentSystem::getComponent<Camera>(SystemManager::getSystem<CameraSystem>(SYSTEM_TYPE_CAMERA)->getDefaultCamera());
     worldShaderData.view = CameraUtils::getViewMatrix(camera);
     outPacket.data = allocator.allocate(sizeof(PickPacketData));
 
@@ -205,12 +210,15 @@ bool PickRenderView::render(RenderViewPacket &outPacket, unsigned long frameNumb
     unsigned int p = 0;
     Renderpass* renderpass = &renderpasses[p];
 
+    ShaderSystem& shaderSystem = *SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER);
+    RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
+
     if (renderTargetIndex == 0) {
         for (bool& value : bIsInstanceUpdated) {
             value = false;
         }
 
-        if (!MasterRenderSystem::beginRenderpass(*renderpass, renderpass->getRenderTarget(renderTargetIndex))) {
+        if (!renderSystem.beginRenderpass(*renderpass, renderpass->getRenderTarget(renderTargetIndex))) {
             Logger::logError("Pick Render View failed to start renderpass at target " + toString(renderTargetIndex));
             return false;
         }
@@ -218,47 +226,47 @@ bool PickRenderView::render(RenderViewPacket &outPacket, unsigned long frameNumb
         const PickPacketData& packetData = *static_cast<PickPacketData *>(outPacket.data);
         int currentInstanceId = 0;
 
-        if (!ShaderSystem::use(worldShaderData.shader->getId())) {
+        if (!shaderSystem.use(worldShaderData.shader->getId())) {
             Logger::logError("Pick Render View failed to use shader " + worldShaderData.shader->getName());
             return false;
         }
 
-        if (!ShaderSystem::setUniform(worldShaderData.projectionLocation, &worldShaderData.projection)) {
+        if (!shaderSystem.setUniform(worldShaderData.projectionLocation, &worldShaderData.projection)) {
             Logger::logError("Failed to apply projection matrix to Pick Render View.");
         }
-        if (!ShaderSystem::setUniform(worldShaderData.viewLocation, &worldShaderData.view)) {
+        if (!shaderSystem.setUniform(worldShaderData.viewLocation, &worldShaderData.view)) {
             Logger::logError("Failed to apply view matrix to Pick Render View.");
         }
 
-        ShaderSystem::applyGlobal();
+        shaderSystem.applyGlobal();
 
         for (unsigned int i = 0; i < packetData.worldMeshData->getLength(); i++) {
             GeometryRenderData& geometry = outPacket.geometries[i];
             currentInstanceId = static_cast<int>(geometry.id);
-            ShaderSystem::bindInstance(currentInstanceId);
+            shaderSystem.bindInstance(currentInstanceId);
 
             Vector3f idColor{};
             unsigned int r, g, b = 0;
             FF_Math::uIntToRGB(geometry.id, r, g, b);
             idColor = rgbToVector3(r, g, b);
 
-            if (!ShaderSystem::setUniform(worldShaderData.idColorLocation, &idColor)) {
+            if (!shaderSystem.setUniform(worldShaderData.idColorLocation, &idColor)) {
                 Logger::logError("Failed to apply id color uniform.");
                 return false;
             }
 
             const bool needsUpdate = !bIsInstanceUpdated[currentInstanceId];
-            ShaderSystem::applyInstance(needsUpdate);
+            shaderSystem.applyInstance(needsUpdate);
             bIsInstanceUpdated[currentInstanceId] = true;
 
-            if (!ShaderSystem::setUniform(worldShaderData.modelLocation, &geometry.model)) {
+            if (!shaderSystem.setUniform(worldShaderData.modelLocation, &geometry.model)) {
                 Logger::logError("Failed to apply model uniform.");
             }
 
-            MasterRenderSystem::drawGeometry(outPacket.geometries[i]);
+            renderSystem.drawGeometry(outPacket.geometries[i]);
         }
 
-        if (!MasterRenderSystem::endRenderpass(*renderpass)) {
+        if (!renderSystem.endRenderpass(*renderpass)) {
             Logger::logError("Failed to end world renderpass at index " + toString(p));
             return false;
         }
@@ -266,78 +274,78 @@ bool PickRenderView::render(RenderViewPacket &outPacket, unsigned long frameNumb
         p++;
         renderpass = &renderpasses[p];
 
-        if (!MasterRenderSystem::beginRenderpass(*renderpass, renderpass->getRenderTarget(renderTargetIndex))) {
+        if (!renderSystem.beginRenderpass(*renderpass, renderpass->getRenderTarget(renderTargetIndex))) {
             Logger::logError("Failed to begin renderpass at index " + toString(p));
             return false;
         }
 
-        if (!ShaderSystem::use(uiShaderData.shader->getId())) {
+        if (!shaderSystem.use(uiShaderData.shader->getId())) {
             Logger::logError("Failed to use ui shader.");
             return false;
         }
 
-        if (!ShaderSystem::setUniform(uiShaderData.projectionLocation, &uiShaderData.projection)) {
+        if (!shaderSystem.setUniform(uiShaderData.projectionLocation, &uiShaderData.projection)) {
             Logger::logError("Failed to set projection matrix for the ui shader.");
         }
-        if (!ShaderSystem::setUniform(uiShaderData.viewLocation, &uiShaderData.view)) {
+        if (!shaderSystem.setUniform(uiShaderData.viewLocation, &uiShaderData.view)) {
             Logger::logError("Failed to set view matrix for the ui shader.");
         }
 
-        ShaderSystem::applyGlobal();
+        shaderSystem.applyGlobal();
 
         for (unsigned int i = packetData.worldMeshData->getLength(); i < outPacket.geometryCount; i++) {
             GeometryRenderData& geometry = outPacket.geometries[i];
             currentInstanceId = static_cast<int>(geometry.id);
 
-            ShaderSystem::bindInstance(currentInstanceId);
+            shaderSystem.bindInstance(currentInstanceId);
 
             Vector3f idColor{};
             unsigned int r, g, b = 0;
             FF_Math::uIntToRGB(geometry.id, r, g, b);
             idColor = rgbToVector3(r, g, b);
 
-            if (!ShaderSystem::setUniform(uiShaderData.idColorLocation, &idColor)) {
+            if (!shaderSystem.setUniform(uiShaderData.idColorLocation, &idColor)) {
                 Logger::logError("Failed to apply id color uniform.");
                 return false;
             }
 
             const bool needsUpdate = !bIsInstanceUpdated[currentInstanceId];
-            ShaderSystem::applyInstance(needsUpdate);
+            shaderSystem.applyInstance(needsUpdate);
             bIsInstanceUpdated[currentInstanceId] = true;
 
-            if (!ShaderSystem::setUniform(uiShaderData.modelLocation, &geometry.model)) {
+            if (!shaderSystem.setUniform(uiShaderData.modelLocation, &geometry.model)) {
                 Logger::logError("Failed to apply model uniform.");
             }
 
-            MasterRenderSystem::drawGeometry(outPacket.geometries[i]);
+            renderSystem.drawGeometry(outPacket.geometries[i]);
         }
 
         for (unsigned int i = 0; i < packetData.textCount; i++) {
             UIText& text = *packetData.texts[i];
             currentInstanceId = static_cast<int>(text.getId());
-            ShaderSystem::bindInstance(currentInstanceId);
+            shaderSystem.bindInstance(currentInstanceId);
 
             Vector3f idColor{};
             unsigned int r, g, b = 0;
             FF_Math::uIntToRGB(text.getId(), r, g, b);
             idColor = rgbToVector3(r, g, b);
 
-            if (!ShaderSystem::setUniform(uiShaderData.idColorLocation, &idColor)) {
+            if (!shaderSystem.setUniform(uiShaderData.idColorLocation, &idColor)) {
                 Logger::logError("Failed to apply id color uniform.");
                 return false;
             }
 
-            ShaderSystem::applyInstance(true);
+            shaderSystem.applyInstance(true);
 
             Mat4 model = TransformUtils::getWorldPos(text.getTransform());
-            if (!ShaderSystem::setUniform(uiShaderData.modelLocation, &model)) {
+            if (!shaderSystem.setUniform(uiShaderData.modelLocation, &model)) {
                 Logger::logError("Failed to apply model uniform.");
             }
 
             text.draw();
         }
 
-        if (!MasterRenderSystem::endRenderpass(*renderpass)) {
+        if (!renderSystem.endRenderpass(*renderpass)) {
             Logger::logError("Failed to end ui renderpass at index " + toString(p));
             return false;
         }
@@ -349,14 +357,14 @@ bool PickRenderView::render(RenderViewPacket &outPacket, unsigned long frameNumb
     unsigned short xCoord = std::clamp<short>(mouseX, 0, static_cast<short>(static_cast<short>(width) - 1));
     unsigned short yCoord = std::clamp<short>(mouseY, 0, static_cast<short>(static_cast<short>(width) - 1));
 
-    MasterRenderSystem::readPixel(colorTargetAttachmentTexture, xCoord, yCoord, &pixel);
+    renderSystem.readPixel(colorTargetAttachmentTexture, xCoord, yCoord, &pixel);
 
     unsigned int id = FF_Math::rgbToUInt(pixel[0], pixel[1], pixel[2]);
     if (id == 0x00FFFFFF) {
         id = INVALID_ID_U32;
     }
 
-    EngineEvents::callMouseHover(static_cast<short>(id));
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callMouseHover(static_cast<short>(id));
 
     return true;
 }
@@ -378,7 +386,7 @@ bool PickRenderView::regenerateAttachmentTarget(const unsigned passIndex, Render
     if (passIndex == 1) return true;
 
     if (attachment.texture->data) {
-        MasterRenderSystem::destroyTexture(*attachment.texture);
+        SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->destroyTexture(*attachment.texture);
     }
 
     const UUID textureUUID = UUIDUtils::generate();
@@ -401,7 +409,7 @@ bool PickRenderView::regenerateAttachmentTarget(const unsigned passIndex, Render
         attachment.texture->flags |= TEXTURE_BIT_DEPTH;
     }
 
-    MasterRenderSystem::createWritableTexture(*attachment.texture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createWritableTexture(*attachment.texture);
 
     return true;
 }

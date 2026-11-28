@@ -1,6 +1,7 @@
 #pragma once
 #include "src/modules/engine/Core/Engine.h"
 #include "../../../../../Engine/src/modules/engine/Input/EventSystem.h"
+#include "src/modules/engine/Core/Consoles/DebugConsole.h"
 #include "src/modules/engine/Resources/Skybox.h"
 
 struct ApplicationState : BaseApplicationState {

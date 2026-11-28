@@ -4,9 +4,8 @@
 
 #include "TextureSystem.h"
 
+#include "RenderSystem.h"
 #include "src/modules/engine/Resources/ResourceSystem.h"
-
-TextureSystem* TextureSystem::instance = nullptr;
 
 Texture & TextureSystem::getDefaultByCase(const TextureUseCase useCase) {
     switch (useCase) {
@@ -27,7 +26,7 @@ bool TextureSystem::createDefaultTextures() {
     defaultDiffuseTexture.generation = INVALID_ID_U32;
     defaultDiffuseTexture.flags = 0;
     defaultDiffuseTexture.type = TEXTURE_2D;
-    backendRef->createTexture(diffusePixels, defaultDiffuseTexture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createTexture(diffusePixels, defaultDiffuseTexture);
 
     unsigned char specularPixels[16 * 16 * 4];
     FF_Memory::ff_set(specularPixels, 0, 16 * 16 * 4 * sizeof(unsigned char));
@@ -38,7 +37,7 @@ bool TextureSystem::createDefaultTextures() {
     defaultSpecularTexture.generation = INVALID_ID_U32;
     defaultSpecularTexture.flags = 0;
     defaultDiffuseTexture.type = TEXTURE_2D;
-    backendRef->createTexture(specularPixels, defaultSpecularTexture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createTexture(specularPixels, defaultSpecularTexture);
 
     unsigned char normalPixels[16 * 16 * 4];
     FF_Memory::ff_set(normalPixels, 0, 16 * 16 * 4 * sizeof(unsigned char));
@@ -60,7 +59,7 @@ bool TextureSystem::createDefaultTextures() {
     defaultNormalTexture.generation = INVALID_ID_U32;
     defaultNormalTexture.flags = 0;
     defaultDiffuseTexture.type = TEXTURE_2D;
-    backendRef->createTexture(normalPixels, defaultNormalTexture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createTexture(normalPixels, defaultNormalTexture);
 
     return true;
 }
@@ -90,10 +89,10 @@ bool TextureSystem::loadCubeTexture(const String &name, const String textureName
         imageParameters.bFlipY = false;
 
         Resource imageResource{};
-        if (!ResourceSystem::load(textureNames[i], RESOURCE_TYPE_IMAGE, imageResource, &imageParameters)) {
+        if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(textureNames[i], RESOURCE_TYPE_IMAGE, imageResource, &imageParameters)) {
             Logger::logWarn("Failed to load cube image resource for texture: " + textureNames[i]);
             //Instead of failing, try to use the base texture for the cubemap.
-            if (!ResourceSystem::load(name, RESOURCE_TYPE_IMAGE, imageResource, &imageParameters)) {
+            if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(name, RESOURCE_TYPE_IMAGE, imageResource, &imageParameters)) {
                 Logger::logError("Failed to convert image to cube map: " + name);
                 return false;
             }
@@ -118,17 +117,17 @@ bool TextureSystem::loadCubeTexture(const String &name, const String textureName
         }
 
         FF_Memory::ff_copy(pixels + size * i, resourceData->pixels, size);
-        ResourceSystem::unload(imageResource);
+        SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(imageResource);
     }
 
-    backendRef->createTexture(pixels, texture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createTexture(pixels, texture);
     FF_Memory::ff_free_recursive<unsigned char>(pixels, ARRAY, size * 6);
 
     return true;
 }
 
 void TextureSystem::destroyTexture(Texture &texture) const {
-    backendRef->destroyTexture(texture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->destroyTexture(texture);
     texture = Texture{};
 }
 
@@ -136,10 +135,10 @@ unsigned int TextureSystem::textureLoadSuccess(void *params) {
     auto& textureParams = *static_cast<TextureLoadParams *>(params);
     const auto& resourceData = *static_cast<ImageResourceData *>(textureParams.imageResource.data);
 
-    instance->backendRef->createTexture(resourceData.pixels, textureParams.tempTexture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createTexture(resourceData.pixels, textureParams.tempTexture);
     Texture oldTexture = *textureParams.outTexture;
     *textureParams.outTexture = textureParams.tempTexture;
-    instance->backendRef->destroyTexture(oldTexture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->destroyTexture(oldTexture);
 
     if (textureParams.generation == INVALID_ID_U32) {
         textureParams.outTexture->generation = 0;
@@ -149,7 +148,7 @@ unsigned int TextureSystem::textureLoadSuccess(void *params) {
 
     Logger::logDebug("Successfully loaded texture " + textureParams.name + " on job thread.");
 
-    ResourceSystem::unload(textureParams.imageResource);
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(textureParams.imageResource);
 
     return 0;
 }
@@ -158,7 +157,7 @@ unsigned int TextureSystem::textureLoadFail(void *params) {
     auto& textureParams = *static_cast<TextureLoadParams *>(params);
 
     Logger::logError("Failed to load texture: " + textureParams.name);
-    ResourceSystem::unload(textureParams.imageResource);
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(textureParams.imageResource);
 
     return 0;
 }
@@ -169,7 +168,7 @@ bool TextureSystem::textureLoadStart(void *params, void *result) {
     ImageParameters resourceParams{};
     resourceParams.bFlipY = true;
 
-    const bool loadResult = ResourceSystem::load(loadParams.name, RESOURCE_TYPE_IMAGE, loadParams.imageResource, &resourceParams);
+    const bool loadResult = SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(loadParams.name, RESOURCE_TYPE_IMAGE, loadParams.imageResource, &resourceParams);
 
     const auto imageData = static_cast<ImageResourceData *>(loadParams.imageResource.data);
 
@@ -196,19 +195,17 @@ bool TextureSystem::textureLoadStart(void *params, void *result) {
     return loadResult;
 }
 
-bool TextureSystem::initialize(const unsigned int initialCapacity, IRendererBackend *backend) {
-    backendRef = backend;
+bool TextureSystem::initializeSystem(ISystemConfig *config) {
+    const TextureSystemConfig& textureConfig = *reinterpret_cast<TextureSystemConfig*>(config);
 
-    instance = this;
-
-    assets.initialize(initialCapacity);
+    assets.initialize(textureConfig.initialCapacity);
 
     createDefaultTextures();
 
     return true;
 }
 
-void TextureSystem::shutdown() {
+void TextureSystem::shutdownSystem() {
     for (Texture* texture : assets.getAssetsAsArray()) {
         if (texture->generation != INVALID_ID_U32) {
             destroyTexture(*texture);
@@ -218,39 +215,35 @@ void TextureSystem::shutdown() {
     destroyDefaultTextures();
 
     assets.shutdown();
-
-    instance = nullptr;
-
-    backendRef = nullptr;
 }
 
 Texture & TextureSystem::acquireTexture(const bool autoRelease, const bool skipLoad, const String &fileName, const TextureUseCase useCase) {
     if (fileName.isEmpty()) {
-        return instance->getDefaultByCase(useCase);
+        return getDefaultByCase(useCase);
     }
 
     if (fileName == DEFAULT_DIFFUSE_TEXTURE_NAME || fileName == DEFAULT_SPECULAR_TEXTURE_NAME || fileName == DEFAULT_NORMAL_TEXTURE_NAME) {
         Logger::logWarn("Texture system tried to acquire the default texture. Use getDefaultTexture() instead.");
-        return instance->getDefaultByCase(useCase);
+        return getDefaultByCase(useCase);
     }
 
-    if (Texture* texture = instance->assets.acquireAsset(fileName); texture) {
+    if (Texture* texture = assets.acquireAsset(fileName); texture) {
         return *texture;
     }
 
-    Texture* texture = instance->assets.createAsset(fileName, autoRelease);
+    Texture* texture = assets.createAsset(fileName, autoRelease);
     texture->type = TEXTURE_2D;
 
-    if (texture == nullptr) return instance->getDefaultByCase(useCase);
+    if (texture == nullptr) return getDefaultByCase(useCase);
 
     if (!skipLoad) {
-        if (!instance->loadTexture(*texture, fileName)) {
+        if (!loadTexture(*texture, fileName)) {
             Logger::logError("Failed to load texture: " + fileName);
-            return instance->getDefaultByCase(useCase);
+            return getDefaultByCase(useCase);
         }
     }
 
-    texture->id = instance->assets.getAssetIndex(fileName);
+    texture->id = assets.getAssetIndex(fileName);
     Logger::logDebug("Successfully created new texture: " + fileName);
 
     return *texture;
@@ -268,23 +261,23 @@ Texture & TextureSystem::acquireWritableTexture(const String &name, const unsign
     texture.flags |= TEXTURE_BIT_WRITABLE;
     texture.data = nullptr;
     texture.type = TEXTURE_2D;
-    instance->backendRef->createWritableTexture(texture);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createWritableTexture(texture);
     return texture;
 }
 
 Texture & TextureSystem::acquireCubeTexture(const String &name, const bool autoRelease) {
     if (name == DEFAULT_DIFFUSE_TEXTURE_NAME) {
         Logger::logWarn("Call to acquire default texture from acquire cube texture. Please use getDefaultTexture.");
-        return instance->defaultDiffuseTexture;
+        return defaultDiffuseTexture;
     }
 
-    if (Texture* texture = instance->assets.acquireAsset(name); texture) {
+    if (Texture* texture = assets.acquireAsset(name); texture) {
         return *texture;
     }
 
-    Texture* texture = instance->assets.createAsset(name, autoRelease);
+    Texture* texture = assets.createAsset(name, autoRelease);
     texture->type = TEXTURE_CUBE;
-    texture->id = instance->assets.getAssetIndex(name);
+    texture->id = assets.getAssetIndex(name);
 
     String textureNames[6]{};
     textureNames[0] = name + "_r";
@@ -294,9 +287,9 @@ Texture & TextureSystem::acquireCubeTexture(const String &name, const bool autoR
     textureNames[4] = name + "_f";
     textureNames[5] = name + "_b";
 
-    if (!instance->loadCubeTexture(name, textureNames, *texture)) {
+    if (!loadCubeTexture(name, textureNames, *texture)) {
         Logger::logError("Failed to load cube texture: " + name);
-        return instance->defaultDiffuseTexture;
+        return defaultDiffuseTexture;
     }
 
     return *texture;
@@ -308,13 +301,13 @@ void TextureSystem::releaseTexture(const String &name) {
     }
 
     Texture* texture = nullptr;
-    if (instance->assets.releaseAsset(name, texture)) {
-        instance->destroyTexture(*texture);
+    if (assets.releaseAsset(name, texture)) {
+        destroyTexture(*texture);
     }
 }
 
 bool TextureSystem::writeData(Texture &texture, const unsigned offset, const unsigned size, const unsigned char *data) {
-    instance->backendRef->writeTextureData(texture, offset, size, data);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->writeTextureData(texture, offset, size, data);
     return true;
 }
 

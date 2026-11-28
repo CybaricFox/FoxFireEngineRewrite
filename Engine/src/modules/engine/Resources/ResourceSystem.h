@@ -14,13 +14,16 @@
 #include "IResourceLoader.h"
 #include "src/modules/engine/Memory/DynamicArray.h"
 
+struct ResourceSystemConfig : ISystemConfig{
+    String path{};
+    unsigned int initialCapacity = 0;
+};
+
 /**
  * @brief Controls resource loading and management
  */
-class ResourceSystem {
+class ResourceSystem final : public ISystem{
 private:
-    static ResourceSystem* instance;
-
     /** @brief The relative path to the Assets folder */
     String assetsPath;
     /** @brief An array of loaders */
@@ -29,12 +32,15 @@ private:
     bool registerLoader(IResourceLoader *loader);
 
 public:
-    bool initialize(const String &path, unsigned int initialCapacity);
-    void shutdown();
+    explicit ResourceSystem(const ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* config) override;
+    void shutdownSystem() override;
 
     String getAssetPath() {return assetsPath;}
 
-    static bool load(const String &name, ResourceType type, Resource &outResource, ILoaderParameters *params = nullptr);
+    bool load(const String &name, ResourceType type, Resource &outResource, ILoaderParameters *params = nullptr);
     bool loadCustom(const String &name, const String &type, Resource &outResource, ILoaderParameters *params = nullptr);
-    static void unload(Resource& resource);
+    void unload(Resource& resource);
 };

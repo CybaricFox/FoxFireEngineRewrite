@@ -13,6 +13,7 @@
 #include "../../Library/Logger.h"
 #include "../../Library/Math/FF_Math.h"
 #include "src/modules/engine/Memory/FF_Memory.h"
+#include "src/modules/engine/Renderer/TextureSystem.h"
 
 VulkanContext VulkanBackend::vulkanContext{};
 
@@ -80,7 +81,7 @@ bool VulkanBackend::recreateSwapchain() {
 
     vulkanContext.getSwapchain().finishResize();
 
-    EngineEvents::callRenderTargetRefresh();
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callRenderTargetRefresh();
 
     for (unsigned int i = 0; i < vulkanContext.getSwapchain().getImageCount(); i++) {
         vulkanContext.getCommandBuffer(i).allocateCommandBuffer(true, vulkanContext.getDevice());
@@ -563,8 +564,12 @@ bool VulkanBackend::applyShaderInstance(Shader &shader, const bool update) {
             unsigned int updateSamplerCount = 0;
             for (unsigned int i = 0; i < totalSamplerCount; i++) {
                 const TextureMap* map = backendShader->getInstanceState(shader.getBoundInstanceId()).instanceTextureMaps[i];
+                if (map == nullptr) {
+                    Logger::logError("Texture map is null. Memory corruption is highly likely.");
+                    return false;
+                }
                 Texture* texture = map->texture;
-                if (!texture) {
+                if (texture == nullptr) {
                     Logger::logFatal("Cannot apply shader instance because texture is null!");
                     return false;
                 }
@@ -573,20 +578,20 @@ bool VulkanBackend::applyShaderInstance(Shader &shader, const bool update) {
                 if (texture->generation == INVALID_ID_U32) {
                     switch (map->use) {
                         case TEXTURE_USE_MAP_DIFFUSE: {
-                            texture = defaultDiffuseTexture;
+                            texture = &SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->getDefaultDiffuseTexture();
                             break;
                         }
                         case TEXTURE_USE_MAP_SPECULAR: {
-                            texture = defaultSpecularTexture;
+                            texture = &SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->getDefaultSpecularTexture();
                             break;
                         }
                         case TEXTURE_USE_MAP_NORMAL: {
-                            texture = defaultNormalTexture;
+                            texture = &SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->getDefaultNormalTexture();
                             break;
                         }
                         default: {
                             Logger::logWarn("Undefined texture use case: " + toString(map->use));
-                            texture = defaultDiffuseTexture;
+                            texture = &SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->getDefaultDiffuseTexture();
                             break;
                         }
                     }
@@ -1802,7 +1807,7 @@ void VulkanBackend::destroyGeometry(Geometry &geometry) {
 bool VulkanBackend::createModule(const VulkanShaderStageConfig &config, VulkanShaderStage &stage) const {
     Resource binaryResource{};
 
-    if (!ResourceSystem::load(config.fileName, RESOURCE_TYPE_BINARY, binaryResource)) {
+    if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(config.fileName, RESOURCE_TYPE_BINARY, binaryResource)) {
         Logger::logError("Failed to read shader file " + config.fileName);
         return false;
     }
@@ -1813,7 +1818,7 @@ bool VulkanBackend::createModule(const VulkanShaderStageConfig &config, VulkanSh
 
     VulkanUtils::vulkanCheck(vkCreateShaderModule(vulkanContext.getDevice().getLogicalDevice(), &stage.createInfo, vulkanContext.getAllocator(), &stage.handle));
 
-    ResourceSystem::unload(binaryResource);
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(binaryResource);
 
     stage.shaderStageCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     stage.shaderStageCreateInfo.stage = config.stage;
@@ -2008,7 +2013,7 @@ bool VulkanBackend::acquireInstanceResources(const Shader &shader, unsigned int 
             TextureMap*& map = *instanceState.instanceTextureMaps.emplace();
             map = maps[i];
             if (!maps[i]->texture) {
-                instanceState.instanceTextureMaps[i]->texture = defaultDiffuseTexture;
+                instanceState.instanceTextureMaps[i]->texture = &SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->getDefaultDiffuseTexture();
             }
         }
     }

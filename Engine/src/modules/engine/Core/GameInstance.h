@@ -14,7 +14,6 @@
 
 #include "foxfire_export.h"
 #include "src/modules/engine/Memory/FF_Memory.h"
-#include "src/modules/engine/Renderer/FontSystem.h"
 #include "src/modules/engine/Renderer/IRenderView.h"
 
 struct BaseApplicationState {};

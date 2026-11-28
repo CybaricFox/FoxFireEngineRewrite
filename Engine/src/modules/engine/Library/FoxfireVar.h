@@ -27,7 +27,7 @@ struct FVInt {
     int value = 0;
 };
 
-class FoxfireVar {
+class FoxfireVar final : public ISystem{
 private:
     ReusableArray<FVInt> ints{};
 
@@ -43,6 +43,9 @@ private:
     void printAll();
 
 public:
-    bool initialize();
-    void shutdown();
+    explicit FoxfireVar(const ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* config) override;
+    void shutdownSystem() override;
 };

@@ -5,7 +5,7 @@
 #include "UIText.h"
 
 #include "src/modules/engine/Renderer/FontSystem.h"
-#include "src/modules/engine/Renderer/MasterRenderSystem.h"
+#include "src/modules/engine/Renderer/RenderSystem.h"
 #include "src/modules/engine/Renderer/ShaderSystem.h"
 
 InstanceTracker<UIText> UIText::idGenerator{};
@@ -20,13 +20,13 @@ void UIText::regenerate() {
 
     //Resize buffers
     if (vertexBufferSize > vertexBuffer.getTotalSize()) {
-        if (!MasterRenderSystem::resizeRenderBuffer(vertexBuffer, vertexBufferSize)) {
+        if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->resizeRenderBuffer(vertexBuffer, vertexBufferSize)) {
             Logger::logError("Failed to resize vertex render buffer");
             return;
         }
     }
     if (indexBufferSize > indexBuffer.getTotalSize()) {
-        if (!MasterRenderSystem::resizeRenderBuffer(indexBuffer, indexBufferSize)) {
+        if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->resizeRenderBuffer(indexBuffer, indexBufferSize)) {
             Logger::logError("Failed to resize index render buffer");
             return;
         }
@@ -155,8 +155,8 @@ void UIText::regenerate() {
         utfCharCount++;
     }
 
-    bool vertexResult = MasterRenderSystem::loadRenderBufferRange(vertexBuffer, 0, vertexBufferSize, vertexBufferData);
-    bool indexResult = MasterRenderSystem::loadRenderBufferRange(indexBuffer, 0, indexBufferSize, indexBufferData);
+    bool vertexResult = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->loadRenderBufferRange(vertexBuffer, 0, vertexBufferSize, vertexBufferData);
+    bool indexResult = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->loadRenderBufferRange(indexBuffer, 0, indexBufferSize, indexBufferData);
 
     FF_Memory::ff_free_raw(vertexBufferData, vertexBufferSize, ARRAY, alignof(Vertex2d));
     FF_Memory::ff_free_raw(indexBufferData, indexBufferSize, ARRAY, alignof(unsigned int));
@@ -179,7 +179,7 @@ bool UIText::create(const UITextType newType, const String &fontName, const unsi
     type = newType;
 
     //Setup Font
-    if (!FontSystem::acquireFont(fontName, fontSize, *this)) {
+    if (!SystemManager::getSystem<FontSystem>(SYSTEM_TYPE_FONT)->acquireFont(fontName, fontSize, *this)) {
         Logger::logError("UIText failed to acquire font " + fontName);
         return false;
     }
@@ -193,37 +193,37 @@ bool UIText::create(const UITextType newType, const String &fontName, const unsi
     }
 
     //Setup shader resources
-    const Shader& uiShader = *ShaderSystem::getShader("Fox_Fire_UI_Shader");
+    const Shader& uiShader = *SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getShader("Fox_Fire_UI_Shader");
     TextureMap* fontMaps[1] = {&data->atlas};
 
-    if (!MasterRenderSystem::acquireInstanceResources(uiShader, instanceId, fontMaps)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->acquireInstanceResources(uiShader, instanceId, fontMaps)) {
         Logger::logFatal("Failed to acquire shader resource for UI Text.");
         return false;
     }
 
     //Setup vertex buffer
-    if (!MasterRenderSystem::createRenderBuffer(RENDERBUFFER_TYPE_VERTEX, textLength * quadSize, false, vertexBuffer)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createRenderBuffer(RENDERBUFFER_TYPE_VERTEX, textLength * quadSize, false, vertexBuffer)) {
         Logger::logError("Failed to create vertex buffer for UIText.");
         return false;
     }
-    if (!MasterRenderSystem::bindRenderBuffer(vertexBuffer, 0)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->bindRenderBuffer(vertexBuffer, 0)) {
         Logger::logError("Failed to bind vertex buffer for UIText.");
         return false;
     }
 
     //Setup index buffer
     static constexpr unsigned char quadIndexSize = sizeof(unsigned int) * 6;
-    if (!MasterRenderSystem::createRenderBuffer(RENDERBUFFER_TYPE_INDEX, textLength * quadIndexSize, false, indexBuffer)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createRenderBuffer(RENDERBUFFER_TYPE_INDEX, textLength * quadIndexSize, false, indexBuffer)) {
         Logger::logError("Failed to create index buffer for UIText.");
         return false;
     }
-    if (!MasterRenderSystem::bindRenderBuffer(indexBuffer, 0)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->bindRenderBuffer(indexBuffer, 0)) {
         Logger::logError("Failed to bind index buffer for UIText.");
         return false;
     }
 
     //Verify atlas
-    if (!FontSystem::verifyAtlas(*data, content)) {
+    if (!SystemManager::getSystem<FontSystem>(SYSTEM_TYPE_FONT)->verifyAtlas(*data, content)) {
         Logger::logError("Failed to verify atlas.");
         return false;
     }
@@ -238,11 +238,11 @@ bool UIText::create(const UITextType newType, const String &fontName, const unsi
 void UIText::destroy() {
     idGenerator.freeId(id);
 
-    MasterRenderSystem::destroyRenderBuffer(vertexBuffer);
-    MasterRenderSystem::destroyRenderBuffer(indexBuffer);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->destroyRenderBuffer(vertexBuffer);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->destroyRenderBuffer(indexBuffer);
 
-    const Shader& uiShader = *ShaderSystem::getShader("Fox_Fire_UI_Shader");
-    if (!MasterRenderSystem::releaseInstanceResources(uiShader, instanceId)) {
+    const Shader& uiShader = *SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getShader("Fox_Fire_UI_Shader");
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->releaseInstanceResources(uiShader, instanceId)) {
         Logger::logFatal("Failed to release shader resource for UIText.");
     }
 
@@ -256,7 +256,7 @@ void UIText::shutdown() {
 void UIText::setText(const String &newText) {
     text = newText;
 
-    if (!FontSystem::verifyAtlas(*data, text)) {
+    if (!SystemManager::getSystem<FontSystem>(SYSTEM_TYPE_FONT)->verifyAtlas(*data, text)) {
         Logger::logError("Failed to verify atlas.");
     }
 
@@ -265,12 +265,12 @@ void UIText::setText(const String &newText) {
 
 void UIText::draw() {
     static constexpr ULong quadVertexCount = 4;
-    if (!MasterRenderSystem::drawRenderBuffer(vertexBuffer, 0, text.getSizeInBytes() * quadVertexCount, true)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->drawRenderBuffer(vertexBuffer, 0, text.getSizeInBytes() * quadVertexCount, true)) {
         Logger::logError("Failed to draw vertex buffer for UIText.");
     }
 
     static constexpr unsigned char quadIndexCount = 6;
-    if (!MasterRenderSystem::drawRenderBuffer(indexBuffer, 0, text.getSizeInBytes() * quadIndexCount, false)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->drawRenderBuffer(indexBuffer, 0, text.getSizeInBytes() * quadIndexCount, false)) {
         Logger::logError("Failed to draw index buffer for UIText.");
     }
 }

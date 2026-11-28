@@ -134,20 +134,21 @@ void JobSystem::processQueue(RingQueue<JobContext> &queue, Mutex &queueMutex) {
     }
 }
 
-bool JobSystem::initialize(const unsigned char maxThreadCount, unsigned int typeMasks[]) {
+bool JobSystem::initializeSystem(ISystemConfig *config) {
+    JobSystemConfig& jobSystemConfig = *reinterpret_cast<JobSystemConfig*>(config);
     instance = this;
     bIsRunning = true;
     lowPriorityQueue.initialize(1024);
     mediumPriorityQueue.initialize(1024);
     highPriorityQueue.initialize(1024);
-    threadCount = maxThreadCount;
+    threadCount = jobSystemConfig.maxThreadCount;
 
     Logger::logDebug("Id of the main thread is " + toString(Platform::getCurrentThread()));
     Logger::logDebug("Creating " + toString(threadCount) + " job threads.");
 
     for (unsigned int i = 0; i < threadCount; i++) {
         jobThreads[i].index = i;
-        jobThreads[i].typeMask = typeMasks[i];
+        jobThreads[i].typeMask = jobSystemConfig.typeMasks[i];
         if (!Platform::createThread(runThread, &jobThreads[i].index, false, jobThreads[i].thread)) {
             Logger::logFatal("OS failed to create job thead.");
             return false;
@@ -174,7 +175,7 @@ bool JobSystem::initialize(const unsigned char maxThreadCount, unsigned int type
     return true;
 }
 
-void JobSystem::shutdown() {
+void JobSystem::shutdownSystem() {
     bIsRunning = false;
 
     for (unsigned char i = 0; i < threadCount; i++) {

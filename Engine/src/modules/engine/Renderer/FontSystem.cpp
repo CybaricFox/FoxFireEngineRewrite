@@ -5,6 +5,8 @@
 #include "FontSystem.h"
 
 #define STB_TRUETYPE_IMPLEMENTATION
+#include "RenderSystem.h"
+#include "TextureSystem.h"
 #include "src/modules/engine/Resources/ResourceSystem.h"
 #include "stb/stb_truetype.h"
 
@@ -18,14 +20,12 @@ struct SystemFontData {
     stbtt_fontinfo info{};
 };
 
-FontSystem* FontSystem::instance = nullptr;
-
 static AssetMap<SystemFontData> systemFonts{};
 
 bool FontSystem::loadSystemFont(const SystemFontConfig &newConfig) {
     Resource loadedResource{};
 
-    if (!ResourceSystem::load(newConfig.resourceName, RESOURCE_TYPE_SYSTEM_FONT, loadedResource)) {
+    if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(newConfig.resourceName, RESOURCE_TYPE_SYSTEM_FONT, loadedResource)) {
         Logger::logError("Failed to load system font " + newConfig.resourceName);
         return false;
     }
@@ -106,13 +106,13 @@ bool FontSystem::loadBitmapFont(const BitmapFontConfig &newConfig) {
 
     BitmapFontData& data = *bitmapFonts.createAsset(newConfig.name, false);
 
-    if (!ResourceSystem::load(newConfig.resourceName, RESOURCE_TYPE_BITMAP_FONT, data.loadedResource, nullptr)) {
+    if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(newConfig.resourceName, RESOURCE_TYPE_BITMAP_FONT, data.loadedResource, nullptr)) {
         Logger::logError("Failed to load font " + newConfig.name + ".");
         return false;
     }
 
     data.resourceData = static_cast<BitmapFontResourceData *>(data.loadedResource.data);
-    data.resourceData->data.atlas.texture = &TextureSystem::acquireTexture(true, false, "Fonts/" + data.resourceData->pages[0].file, TEXTURE_USE_MAP_DIFFUSE);
+    data.resourceData->data.atlas.texture = &SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->acquireTexture(true, false, "Fonts/" + data.resourceData->pages[0].file, TEXTURE_USE_MAP_DIFFUSE);
 
     return setupFontData(data.resourceData->data);
 }
@@ -127,7 +127,7 @@ bool FontSystem::verifyAtlas(FontData &font, const String &text) {
                 return false;
             }
 
-            return instance->verifySystemFontVariantSize(*fontData, font, text);
+            return verifySystemFontVariantSize(*fontData, font, text);
         }
     }
 
@@ -143,7 +143,7 @@ bool FontSystem::setupFontData(FontData &font) const {
     font.atlas.repeatW = TEXTURE_CLAMP_TO_EDGE;
     font.atlas.use = TEXTURE_USE_MAP_DIFFUSE;
 
-    if (!backendRef->acquireTextureMapResources(font.atlas)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->acquireTextureMapResources(font.atlas)) {
         Logger::logError("Failed to acquire texture map resources for font " + font.name + ".");
         return false;
     }
@@ -173,10 +173,10 @@ bool FontSystem::setupFontData(FontData &font) const {
 }
 
 void FontSystem::cleanupFontData(FontData &font) const {
-    backendRef->releaseTextureMapResources(font.atlas);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->releaseTextureMapResources(font.atlas);
 
     if (font.type == FONT_TYPE_BITMAP && font.atlas.texture) {
-        TextureSystem::releaseTexture(font.atlas.texture->name);
+        SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->releaseTexture(font.atlas.texture->name);
     }
 
     font.atlas.texture = nullptr;
@@ -191,7 +191,7 @@ void FontSystem::cleanupFontData(FontData &font) const {
     font.name.destroy();
 }
 
-bool FontSystem::createSystemFontVariant(SystemFontData &font, const unsigned short size, const String &fontName, FontData &outVariant) {
+bool FontSystem::createSystemFontVariant(const SystemFontData &font, const unsigned short size, const String &fontName, FontData &outVariant) {
     outVariant.atlasSizeX = 1024;
     outVariant.atlasSizeY = 1024;
     outVariant.size = size;
@@ -210,7 +210,7 @@ bool FontSystem::createSystemFontVariant(SystemFontData &font, const unsigned sh
 
     //Create texture
     const String fontTextureName = "foxfire_system_font_texture_atlas_" + fontName + "_" + toString(font.index) + "_px" + toString(size);
-    outVariant.atlas.texture = &TextureSystem::acquireWritableTexture(fontTextureName, outVariant.atlasSizeX, outVariant.atlasSizeY, 4, true);
+    outVariant.atlas.texture = &SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->acquireWritableTexture(fontTextureName, outVariant.atlasSizeX, outVariant.atlasSizeY, 4, true);
 
     data.scale = stbtt_ScaleForPixelHeight(&font.info, size);
     int ascent, descent, lineGap = 0;
@@ -256,7 +256,7 @@ bool FontSystem::rebuildSystemFontVariantAtlas(const SystemFontData &font, FontD
         rgb[(i*4)+3] = pixels[i];
     }
 
-    TextureSystem::writeData(*variant.atlas.texture, 0, packImageSize * 4, rgb);
+    SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->writeData(*variant.atlas.texture, 0, packImageSize * 4, rgb);
 
     FF_Memory::ff_free_raw(pixels, packImageSize, ARRAY);
     FF_Memory::ff_free_raw(rgb, packImageSize * 4, ARRAY);
@@ -357,17 +357,13 @@ bool FontSystem::verifySystemFontVariantSize(const SystemFontData &font, FontDat
     return true;
 }
 
-bool FontSystem::initialize(const FontSystemConfig &newConfig, IRendererBackend *backendSystemRef) {
-    instance = this;
-
-    backendRef = backendSystemRef;
-
-    if (newConfig.maxBitmapFonts == 0 || newConfig.maxSystemFonts == 0) {
+bool FontSystem::initializeSystem(ISystemConfig *newConfig) {
+    config = *reinterpret_cast<FontSystemConfig *>(newConfig);
+    if (config.maxBitmapFonts == 0 || config.maxSystemFonts == 0) {
         Logger::logFatal("Maximum bitmap and system fonts cannot be 0!");
         return false;
     }
 
-    config = newConfig;
     bitmapFonts.initialize(config.maxBitmapFonts);
     systemFonts.initialize(config.maxSystemFonts);
 
@@ -386,7 +382,7 @@ bool FontSystem::initialize(const FontSystemConfig &newConfig, IRendererBackend 
     return true;
 }
 
-void FontSystem::shutdown() {
+void FontSystem::shutdownSystem() {
     for (unsigned short i = 0; i < config.maxBitmapFonts; i++) {
         BitmapFontData* data = bitmapFonts.getAssetAtIndex(i);
         if (data != nullptr) {
@@ -420,15 +416,12 @@ void FontSystem::shutdown() {
     }
 
     systemFonts.shutdown();
-
-    backendRef = nullptr;
-    instance = nullptr;
 }
 
 bool FontSystem::acquireFont(const String &fontName, const unsigned short fontSize, UIText &text) {
     switch (text.getType()) {
         case UI_TEXT_TYPE_BITMAP: {
-            const BitmapFontData* data = instance->bitmapFonts.acquireAsset(fontName);
+            const BitmapFontData* data = bitmapFonts.acquireAsset(fontName);
             if (data == nullptr) {
                 Logger::logError("Failed to acquire font " + fontName + ".");
                 return false;
@@ -438,7 +431,7 @@ bool FontSystem::acquireFont(const String &fontName, const unsigned short fontSi
             if (!text.getFontName().isEmpty()) {
                 switch (text.getType()) {
                     case UI_TEXT_TYPE_BITMAP: {
-                        instance->bitmapFonts.releaseAsset(text.getFontName());
+                        bitmapFonts.releaseAsset(text.getFontName());
                         break;
                     }
                     case UI_TEXT_TYPE_SYSTEM: {
@@ -464,7 +457,7 @@ bool FontSystem::acquireFont(const String &fontName, const unsigned short fontSi
                     if (!text.getFontName().isEmpty()) {
                         switch (text.getType()) {
                             case UI_TEXT_TYPE_BITMAP: {
-                                instance->bitmapFonts.releaseAsset(text.getFontName());
+                                bitmapFonts.releaseAsset(text.getFontName());
                                 break;
                             }
                             case UI_TEXT_TYPE_SYSTEM: {
@@ -481,12 +474,12 @@ bool FontSystem::acquireFont(const String &fontName, const unsigned short fontSi
 
             //No variant exists, so create one
             FontData variant{};
-            if (!instance->createSystemFontVariant(*data, fontSize, data->name, variant)) {
+            if (!createSystemFontVariant(*data, fontSize, data->name, variant)) {
                 Logger::logError("Failed to create font " + fontName + " at index " + toString(data->index) + " with size " + toString(fontSize) + ".");
                 return false;
             }
 
-            if (!instance->setupFontData(variant)) {
+            if (!setupFontData(variant)) {
                 Logger::logError("Failed to setup font data!");
             }
 
@@ -494,7 +487,7 @@ bool FontSystem::acquireFont(const String &fontName, const unsigned short fontSi
             if (!text.getFontName().isEmpty()) {
                 switch (text.getType()) {
                     case UI_TEXT_TYPE_BITMAP: {
-                        instance->bitmapFonts.releaseAsset(text.getFontName());
+                        bitmapFonts.releaseAsset(text.getFontName());
                         break;
                     }
                     case UI_TEXT_TYPE_SYSTEM: {

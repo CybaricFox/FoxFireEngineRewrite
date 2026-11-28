@@ -86,7 +86,7 @@ bool DebugConsole::execute() {
     CommandHistoryEntry& commandEntry = *commandHistory.emplace();
     commandEntry.command = entry.getText();
     historyOffset = -1;
-    if (!MasterConsole::executeCommand(entry.getText())) {
+    if (!SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->executeCommand(entry.getText())) {
         //Handle failure in the future
     }
 
@@ -94,7 +94,7 @@ bool DebugConsole::execute() {
 }
 
 void DebugConsole::exit() {
-    InputSystem::pullKeymap();
+    SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pullKeymap();
     setVisibility(false);
 }
 
@@ -122,7 +122,7 @@ bool DebugConsole::load() {
     }
     entry.setPosition({3, static_cast<float>(30 + (31 * lineDisplayCount)), 0});
 
-    EngineEvents::subscribe(KEY_RELEASED, [this](const EngineInputContext context) {onInputRelease(context);}, "DebugConsole.InputReleased");
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(KEY_RELEASED, [this](const EngineInputContext context) {onInputRelease(context);}, "DebugConsole.InputReleased");
 
     return true;
 }
@@ -151,7 +151,7 @@ void DebugConsole::initialize() {
     lines.initialize();
     commandHistory.initialize();
 
-    MasterConsole::registerConsole(this);
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerConsole(this);
 }
 
 void DebugConsole::shutdown() {

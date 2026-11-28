@@ -4,10 +4,10 @@
 
 #pragma once
 #include "Shader.h"
-#include "src/modules/engine/Renderer/IRendererBackend.h"
 #include "src/defines.h"
 #include "src/modules/engine/Library/AssetMap.h"
 #include "foxfire_export.h"
+#include "RenderSystem.h"
 
 /**
  *  @file Shader.h
@@ -24,7 +24,7 @@
 /**
  * @brief Contains config data used by the shader system
  */
-struct ShaderSystemConfig {
+struct ShaderSystemConfig : ISystemConfig {
     /**
      * @brief Maximum number of shaders
      */
@@ -43,9 +43,9 @@ struct ShaderSystemConfig {
     unsigned char maxInstanceTextures = 0;
 };
 
-class FOXFIRE_API ShaderSystem {
+class FOXFIRE_API ShaderSystem final : public ISystem {
 private:
-    static ShaderSystem* instance;
+    RenderSystem* renderSystem = nullptr;
     /**
      * @brief Config data
      */
@@ -58,10 +58,6 @@ private:
      * @brief Shader currently in use
      */
     unsigned int currentShaderId = INVALID_ID_U32;
-    /**
-     * @brief Pointer to the backend for reference
-     */
-    IRendererBackend* backendRef = nullptr;
 
     /**
      * @brief Sets the current shader in use
@@ -157,22 +153,30 @@ private:
     void destroyShader(const String &name);
 
 public:
-    bool initialize(ShaderSystemConfig newConfig, IRendererBackend *backend);
-    void shutdown();
+    explicit ShaderSystem(const ULong size)
+        : ISystem(size) {
+        renderSystem = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
+
+        if (!renderSystem) {
+            Logger::logFatal("Render system must be loaded prior to shader system!");
+        }
+    }
+    bool initializeSystem(ISystemConfig* systemConfig) override;
+    void shutdownSystem() override;
 
     /**
      * @brief Gets a shader
      * @param shaderId Id of the shader
      * @return Pointer to the shader
      */
-    static Shader *getShader(unsigned int shaderId);
+    Shader *getShader(unsigned int shaderId);
 
     /**
      * @brief Gets a shader
      * @param shaderName Name of the shader
      * @return Pointer to the shader
      */
-    static Shader *getShader(const String &shaderName);
+    Shader *getShader(const String &shaderName);
 
     /**
      * @brief Get the index of a uniform
@@ -180,7 +184,7 @@ public:
      * @param uniformName Name of the uniform
      * @return Index of the uniform or INVALID_ID16 if not found
      */
-    static unsigned short getUniformIndex(Shader& shader, const String &uniformName);
+    unsigned short getUniformIndex(Shader& shader, const String &uniformName);
 
     /**
      * @brief Sets a uniform in the current shader
@@ -188,34 +192,34 @@ public:
      * @param value Value to set to
      * @return false on failure
      */
-    static bool setUniform(unsigned short index, void* value);
+    bool setUniform(unsigned short index, void* value);
 
     /**
      * @brief Apply global UBO
      * @return false on failure
      */
-    static bool applyGlobal();
+    bool applyGlobal();
 
     /**
      * @brief Apply instance UBO
      * @param update Whether to update the instance data (Only once per frame)
      * @return false on failure
      */
-    static bool applyInstance(bool update);
+    bool applyInstance(bool update);
 
     /**
      * @brief
      * @param instanceId Id of the instance
      * @return false on failure
      */
-    static bool bindInstance(unsigned int instanceId);
+    bool bindInstance(unsigned int instanceId);
 
     /**
      * @brief Gets a shaders id
      * @param shaderName Name of the shader
      * @return Id of the shader or INVALID_ID32 if shader not found
      */
-    static unsigned int getId(const String &shaderName);
+    unsigned int getId(const String &shaderName);
 
     /**
      * @brief Creates a shader
@@ -223,12 +227,12 @@ public:
      * @param renderpass
      * @return false on failure
      */
-    static bool createShader(ShaderConfig &shaderConfig, Renderpass& renderpass);
+    bool createShader(ShaderConfig &shaderConfig, Renderpass& renderpass);
 
     /**
      * @brief Sets a shader to be used
      * @param shaderId Id of the shader
      * @return false on failure
      */
-    static bool use(unsigned int shaderId);
+    bool use(unsigned int shaderId);
 };

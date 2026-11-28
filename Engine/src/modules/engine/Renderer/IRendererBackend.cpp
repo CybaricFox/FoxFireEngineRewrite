@@ -25,15 +25,3 @@ IRendererBackend* IRendererBackend::create(RendererBackendType type, IPlatformSt
 
     return backend;
 }
-
-void IRendererBackend::setDefaultTextureReferences(Texture *diffuse, Texture *specular, Texture *normal) {
-    defaultDiffuseTexture = diffuse;
-    defaultSpecularTexture = specular;
-    defaultNormalTexture = normal;
-}
-
-IRendererBackend::~IRendererBackend() {
-    defaultDiffuseTexture = nullptr;
-    defaultSpecularTexture = nullptr;
-    defaultNormalTexture = nullptr;
-}

@@ -38,7 +38,7 @@ struct EntityContext {
 /**
  * @brief Controls entity components
  */
-class FOXFIRE_API EntityComponentSystem {
+class FOXFIRE_API EntityComponentSystem final : public ISystem{
 private:
     static EntityComponentSystem* instance;
 
@@ -66,11 +66,14 @@ private:
      * @brief Gets an unused id and increments it.
      * @return Free id for assignment.
      */
-    static unsigned int getNewId(EntityContext& context) {return instance->entities.acquireId(&context);}
+    unsigned int getNewId(EntityContext& context) {return entities.acquireId(&context);}
 
 public:
-    void initialize();
-    void shutdown();
+    explicit EntityComponentSystem(ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* config) override;
+    void shutdownSystem() override;
 
     /**
      * @brief Returns the number of instances associated with this entity.
@@ -84,14 +87,14 @@ public:
      * @param type Name of the entity.
      * @return Array of all associated instances.
      */
-    static DynamicArray<unsigned int> &getAllEntitiesOfType(const String &type);
+    DynamicArray<unsigned int> &getAllEntitiesOfType(const String &type);
 
     /**
      * @brief Creates an instance of an entity.
      * @param name Name of the entity.
      * @return New instance of the entity.
      */
-    unsigned int createEntity(const String &name);
+    static unsigned int createEntity(const String &name);
 
     /**
      * @brief Creates a new entity.

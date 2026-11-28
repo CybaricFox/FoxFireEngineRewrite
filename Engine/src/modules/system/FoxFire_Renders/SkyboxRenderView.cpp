@@ -8,7 +8,7 @@
 #include "src/modules/engine/ECS/Engine_Components/Camera.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/CameraSystem.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/CameraUtils.h"
-#include "src/modules/engine/Renderer/MasterRenderSystem.h"
+#include "src/modules/engine/Renderer/RenderSystem.h"
 #include "src/modules/engine/Renderer/MaterialSystem.h"
 #include "src/modules/engine/Renderer/RenderPacketTypes.h"
 
@@ -50,13 +50,16 @@ bool SkyboxRenderView::render(RenderViewPacket &outPacket, const unsigned long f
     const SkyboxPacketData& boxData = *static_cast<SkyboxPacketData *>(outPacket.data);
     const unsigned int shaderId = shader->getId();
 
+    RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
+    ShaderSystem& shaderSystem = *SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER);
+
     for (unsigned int i = 0; i < renderpassCount; i++) {
         Renderpass& renderpass = renderpasses[i];
-        if (!MasterRenderSystem::beginRenderpass(renderpass, renderpass.getRenderTarget(renderTargetIndex))) {
+        if (!renderSystem.beginRenderpass(renderpass, renderpass.getRenderTarget(renderTargetIndex))) {
             Logger::logError("Failed to begin skybox render pass.");
             return false;
         }
-        if (!ShaderSystem::use(shaderId)) {
+        if (!shaderSystem.use(shaderId)) {
             Logger::logError("Failed to use skybox shader.");
             return false;
         }
@@ -65,29 +68,29 @@ bool SkyboxRenderView::render(RenderViewPacket &outPacket, const unsigned long f
         view.data[12] = 0;
         view.data[13] = 0;
         view.data[14] = 0;
-        MasterRenderSystem::bindShaderGlobals(*shader);
-        if (!ShaderSystem::setUniform(projectionLocation, &projectionMatrix)) {
+        renderSystem.bindShaderGlobals(*shader);
+        if (!shaderSystem.setUniform(projectionLocation, &projectionMatrix)) {
             Logger::logError("Failed to apply skybox projection.");
             return false;
         }
-        if (!ShaderSystem::setUniform(viewLocation, &view)) {
+        if (!shaderSystem.setUniform(viewLocation, &view)) {
             Logger::logError("Failed to apply skybox view.");
             return false;
         }
-        ShaderSystem::applyGlobal();
+        shaderSystem.applyGlobal();
 
-        ShaderSystem::bindInstance(boxData.skybox->getInstanceId());
+        shaderSystem.bindInstance(boxData.skybox->getInstanceId());
 
-        if (!ShaderSystem::setUniform(cubeMapLocation, &boxData.skybox->getTextureMap())) {
+        if (!shaderSystem.setUniform(cubeMapLocation, &boxData.skybox->getTextureMap())) {
             Logger::logError("Failed to apply skybox cube map.");
             return false;
         }
         const bool needsUpdate = boxData.skybox->getFrameNumber() != frameNumber;
-        ShaderSystem::applyInstance(needsUpdate);
+        shaderSystem.applyInstance(needsUpdate);
         GeometryRenderData renderData{};
         renderData.geometry = boxData.skybox->getGeometry();
-        MasterRenderSystem::drawGeometry(renderData);
-        if (!MasterRenderSystem::endRenderpass(renderpass)) {
+        renderSystem.drawGeometry(renderData);
+        if (!renderSystem.endRenderpass(renderpass)) {
             Logger::logError("Failed to end skybox render pass.");
             return false;
         }
@@ -98,28 +101,28 @@ bool SkyboxRenderView::render(RenderViewPacket &outPacket, const unsigned long f
 bool SkyboxRenderView::initialize(const unsigned long newSize) {
     const String shaderName = "Fox_Fire_Skybox_Shader";
     Resource configResource{};
-    if (!ResourceSystem::load(shaderName, RESOURCE_TYPE_SHADER, configResource)) {
+    if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(shaderName, RESOURCE_TYPE_SHADER, configResource)) {
         Logger::logError("Failed to load skybox shader.");
         return false;
     }
 
     ShaderConfig& config = *static_cast<ShaderConfig *>(configResource.data);
-    if (!ShaderSystem::createShader(config, renderpasses[0])) {
+    if (!SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->createShader(config, renderpasses[0])) {
         Logger::logError("Failed to create skybox shader.");
         return false;
     }
 
-    ResourceSystem::unload(configResource);
-    shader = ShaderSystem::getShader(!customShaderName.isEmpty() ? customShaderName : shaderName);
-    projectionLocation = ShaderSystem::getUniformIndex(*shader, "projection");
-    viewLocation = ShaderSystem::getUniformIndex(*shader, "view");
-    cubeMapLocation = ShaderSystem::getUniformIndex(*shader, "cube_texture");
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(configResource);
+    shader = SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getShader(!customShaderName.isEmpty() ? customShaderName : shaderName);
+    projectionLocation = SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getUniformIndex(*shader, "projection");
+    viewLocation = SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getUniformIndex(*shader, "view");
+    cubeMapLocation = SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getUniformIndex(*shader, "cube_texture");
     nearClip = 0.1f;
     farClip = 1000.0f;
     fov = FF_Math::degreesToRadians(45.0f);
 
     projectionMatrix = MatrixUtils::perspective(fov, 1280 / 720.0f, nearClip, farClip);
-    worldCamera = CameraSystem::getDefaultCamera();
+    worldCamera = SystemManager::getSystem<CameraSystem>(SYSTEM_TYPE_CAMERA)->getDefaultCamera();
 
     return IRenderView::initialize(newSize);
 }

@@ -7,6 +7,7 @@
 #include "Engine_Components/Camera.h"
 #include "Engine_Components/Mesh.h"
 #include "Engine_Components/Transform.h"
+#include "Engine_ECS_Systems/MeshUtils.h"
 
 EntityComponentSystem* EntityComponentSystem::instance = nullptr;
 
@@ -24,7 +25,7 @@ Entity *EntityComponentSystem::createEntityType(const String &name) {
     return templates.createAsset(name, false);
 }
 
-void EntityComponentSystem::initialize() {
+bool EntityComponentSystem::initializeSystem(ISystemConfig *config) {
     instance = this;
 
     templates.initialize(0);
@@ -44,9 +45,11 @@ void EntityComponentSystem::initialize() {
     basicUI->components.push(meshUI);
 
     instances.initialize(1024);
+
+    return true;
 }
 
-void EntityComponentSystem::shutdown() {
+void EntityComponentSystem::shutdownSystem() {
     entities.shutdownAndFree(ECS);
 
     for (Entity* entity : templates.getAssetsAsArray()) {
@@ -60,6 +63,8 @@ void EntityComponentSystem::shutdown() {
     instances.shutdown();
 
     instance = nullptr;
+
+    MeshUtils::shutdownIdTracker();
 }
 
 unsigned int EntityComponentSystem::getEntityCount(const String &name) {
@@ -82,15 +87,15 @@ DynamicArray<unsigned int>& EntityComponentSystem::getAllEntitiesOfType(const St
 }
 
 unsigned int EntityComponentSystem::createEntity(const String &name) {
-    Entity* entity = templates.getAsset(name);
-    EntityManager* manager = instances.getAsset(name);
+    Entity* entity = instance->templates.getAsset(name);
+    EntityManager* manager = instance->instances.getAsset(name);
 
     if (manager == nullptr) {
-        manager = instances.createAsset(name, false);
+        manager = instance->instances.createAsset(name, false);
     }
 
     EntityContext& context = *FF_Memory::ff_allocate<EntityContext>(ECS);
-    const unsigned int id = getNewId(context);
+    const unsigned int id = instance->getNewId(context);
     context.id = id;
     context.entityName = name;
     manager->copyFromTemplate(*entity, id);

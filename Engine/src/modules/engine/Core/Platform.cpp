@@ -21,12 +21,14 @@ void Platform::processInputs() const {
     platformState->processInputs(*inputSystemRef);
 }
 
-bool Platform::initialize(const String &applicationName, const int x, const int y, const int width, const int height, InputSystem *inputSystem) {
+bool Platform::initializeSystem(ISystemConfig *config) {
     if (!platformState) return false;
 
-    inputSystemRef = inputSystem;
+    PlatformConfig& newConfig = *reinterpret_cast<PlatformConfig *>(config);
 
-    return platformState->initialize(applicationName, x, y, width, height);
+    inputSystemRef = SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT);
+
+    return platformState->initialize(newConfig.applicationName, newConfig.x, newConfig.y, newConfig.width, newConfig.height);
 }
 
 void Platform::setPlatform() {
@@ -90,12 +92,7 @@ double Platform::getAbsoluteTime() {
     return platformState->getAbsoluteTime();
 }
 
-Platform::~Platform() {
-    delete platformState;
-    platformState = nullptr;
-}
-
-void Platform::shutdown() {
+void Platform::shutdownSystem() {
     platformState->shutdown();
 }
 

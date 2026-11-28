@@ -3,7 +3,9 @@
 //
 
 #pragma once
+#include "src/modules/engine/Input/EngineEvents.h"
 #include "src/modules/engine/Renderer/IRenderView.h"
+#include "src/modules/engine/Renderer/Shader.h"
 
 /**
  *  @file PickRenderView.h

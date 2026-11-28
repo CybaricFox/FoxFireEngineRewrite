@@ -115,7 +115,7 @@ bool VulkanSwapchain::createSwapchain(const unsigned int frameBufferWidth, const
             void* data = FF_Memory::ff_allocate<VulkanImage>( TEXTURE);
             String textureName = "Vulkan_Swapchain_Image_0" + toString(i);
 
-            TextureSystem::wrapTexture(textureName, swapchainExtent.width, swapchainExtent.height, 4, false, true, false, data, textures[i]);
+            SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->wrapTexture(textureName, swapchainExtent.width, swapchainExtent.height, 4, false, true, false, data, textures[i]);
             if (!textures[i].data) {
                 Logger::logFatal("Failed to generate swapchain image textures!");
                 return false;
@@ -175,7 +175,7 @@ bool VulkanSwapchain::createSwapchain(const unsigned int frameBufferWidth, const
                                device, allocator
             );
 
-            TextureSystem::wrapTexture("Fox_Fire_Default_Depth_Texture", swapchainExtent.width, swapchainExtent.height, device.getChannelCount(), false, true, false, image, depthTextures[i]);
+            SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->wrapTexture("Fox_Fire_Default_Depth_Texture", swapchainExtent.width, swapchainExtent.height, device.getChannelCount(), false, true, false, image, depthTextures[i]);
         }
     }
 

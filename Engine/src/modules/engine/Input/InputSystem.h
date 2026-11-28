@@ -15,6 +15,7 @@
 #include "EngineEvents.h"
 #include "foxfire_export.h"
 #include "Keymap.h"
+#include "src/modules/engine/Core/SystemManager.h"
 #include "src/modules/engine/Library/Stack.h"
 
 /**
@@ -30,9 +31,9 @@ enum Buttons{
 /**
  * @brief Input interface. Can be used as is if needed. Interfaces the EngineEvent system and handles user input.
  */
-class FOXFIRE_API InputSystem {
+class FOXFIRE_API InputSystem final : public ISystem{
 private:
-    static InputSystem* instance;
+    EngineEvents* engineEvents = nullptr;
 
     /** @brief Pressed state of each key. True is pressed. False is not pressed. */
     bool keyboardState[256]{};
@@ -53,8 +54,6 @@ private:
     bool previousMouseButtons[MAX_BUTTONS]{};
 
     Stack<Keymap> keymaps{};
-
-    EngineEvents* engineEventsSystemRef = nullptr;
 
     unsigned int getRequiredFlags();
 
@@ -80,13 +79,23 @@ protected:
     void getPreviousMousePosition(int& x, int& y) const;
 
 public:
+    explicit InputSystem(const ULong size)
+       : ISystem(size) {
+        engineEvents = SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS);
+
+        if (engineEvents == nullptr) {
+            Logger::logFatal("Input system requires Engine Events System to be load prior.");
+            throw;
+        }
+    }
+
     /**
      * @brief Called once each frame
      * @param deltaTime Time this frame took.
      */
     void update(double deltaTime);
-    void initialize(EngineEvents* engineEventsRef);
-    void shutdown();
+    bool initializeSystem(ISystemConfig* config) override;
+    void shutdownSystem() override;
 
     /**
      * @brief Called when the platform detects keyboard input
@@ -127,7 +136,7 @@ public:
      * @param key The key to check
      * @return True if the key is down.
      */
-    static bool isKeyDown(Keys key);
+    bool isKeyDown(Keys key);
     /**
      * @brief
      * @param key The key to check
@@ -159,6 +168,6 @@ public:
      */
     [[nodiscard]] bool isButtonUp(Buttons button) const;
 
-    static void pushKeymap(Keymap *map);
-    static void pullKeymap();
+    void pushKeymap(Keymap *map);
+    void pullKeymap();
 };

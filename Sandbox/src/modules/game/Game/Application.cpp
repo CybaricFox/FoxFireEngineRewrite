@@ -4,12 +4,16 @@
 
 #include "Application.h"
 
+#include "src/modules/engine/Core/MasterConsole.h"
+#include "src/modules/engine/ECS/EntityComponentSystem.h"
 #include "src/modules/engine/ECS/Engine_Components/UITextContainer.h"
+#include "src/modules/engine/ECS/Engine_ECS_Systems/CameraSystem.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/CameraUtils.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/MeshUtils.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/TransformUtils.h"
 #include "src/modules/engine/Library/Logger.h"
 #include "src/modules/engine/Renderer/RenderPacketTypes.h"
+#include "src/modules/engine/Renderer/RenderViewSystem.h"
 #include "src/modules/system/FoxFire_Renders/WorldRenderView.h"
 
 static constexpr float moveSpeed = 50.0f;
@@ -58,7 +62,7 @@ bool Application::configureRenderViews() {
     worldAttachment2.loadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OP_DONT_CARE;
     worldAttachment2.storeOperation = RENDER_TARGET_ATTACHMENT_STORE_OP_STORE;
     worldAttachment2.bPresentAfter = false;
-    worldPassConfig.renderTargetCount = masterRenderSystem.getWindowAttachmentCount();
+    worldPassConfig.renderTargetCount = renderSystem->getWindowAttachmentCount();
 
     RenderViewConfig& uiConfig = *gameInstance.config.renderViews.emplace();
     uiConfig.type = RENDER_VIEW_UI;
@@ -81,7 +85,7 @@ bool Application::configureRenderViews() {
     uiAttachment.loadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OP_LOAD;
     uiAttachment.storeOperation = RENDER_TARGET_ATTACHMENT_STORE_OP_STORE;
     uiAttachment.bPresentAfter = true;
-    uiPassConfig.renderTargetCount = masterRenderSystem.getWindowAttachmentCount();
+    uiPassConfig.renderTargetCount = renderSystem->getWindowAttachmentCount();
 
     RenderViewConfig& skyboxConfig = *gameInstance.config.renderViews.emplace();
     skyboxConfig.type = RENDER_VIEW_SKYBOX;
@@ -104,7 +108,7 @@ bool Application::configureRenderViews() {
     skyboxAttachment.loadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OP_DONT_CARE;
     skyboxAttachment.storeOperation = RENDER_TARGET_ATTACHMENT_STORE_OP_STORE;
     skyboxAttachment.bPresentAfter = false;
-    skyboxPassConfig.renderTargetCount = masterRenderSystem.getWindowAttachmentCount();
+    skyboxPassConfig.renderTargetCount = renderSystem->getWindowAttachmentCount();
 
     RenderViewConfig& pickConfig = *gameInstance.config.renderViews.emplace();
     pickConfig.type = RENDER_VIEW_PICK;
@@ -182,7 +186,7 @@ void Application::startup() {
     loadModelsEvent.registerEvent();
 
     //Assign the camera
-    state.worldCamera = CameraSystem::getDefaultCamera();
+    state.worldCamera = SystemManager::getSystem<CameraSystem>(SYSTEM_TYPE_CAMERA)->getDefaultCamera();
     CameraUtils::setPosition(*EntityComponentSystem::getComponent<Camera>(state.worldCamera), {10.5f, 5, 9.5f});
 
     //Create ui text objects
@@ -210,21 +214,21 @@ void Application::startup() {
         state.uiEntities[i] = INVALID_ID_U32;
     }
 
-    state.worldEntities[0] = ECSSystem.createEntity("Basic_Entity");
+    state.worldEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
     Mesh& world1 = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[0]);
     world1.geometryCount = 1;
     world1.geometries.initialize(world1.geometryCount);
-    GeometryConfig geometryConfig = GeometrySystem::generateCubeConfig(10, 10, 10, 1, 1, "Test_Cube_1", "MaterialTemplate");
-    world1.geometries.push(&GeometrySystem::acquireGeometry(geometryConfig, true));
+    GeometryConfig geometryConfig = SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(10, 10, 10, 1, 1, "Test_Cube_1", "MaterialTemplate");
+    world1.geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(geometryConfig, true));
     world1.generation = 0;
     GeometryUtils::destroyConfig(&geometryConfig);
 
-    state.worldEntities[1] = ECSSystem.createEntity("Basic_Entity");
+    state.worldEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
     Mesh& world2 = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[1]);
     world2.geometryCount = 1;
     world2.geometries.initialize(world2.geometryCount);
-    GeometryConfig geometryConfig2 = GeometrySystem::generateCubeConfig(5, 5, 5, 1, 1, "Test_Cube_2", "MaterialTemplate");
-    world2.geometries.push(&GeometrySystem::acquireGeometry(geometryConfig2, true));
+    GeometryConfig geometryConfig2 = SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(5, 5, 5, 1, 1, "Test_Cube_2", "MaterialTemplate");
+    world2.geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(geometryConfig2, true));
     Transform& world2Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]);
     world2Transform.parent = state.worldEntities[0];
     world2Transform.position = Vector3f{10, 0, 1};
@@ -232,12 +236,12 @@ void Application::startup() {
     world2.generation = 0;
     GeometryUtils::destroyConfig(&geometryConfig2);
 
-    state.worldEntities[2] = ECSSystem.createEntity("Basic_Entity");
+    state.worldEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
     Mesh* world3 = EntityComponentSystem::getComponent<Mesh>(state.worldEntities[2]);
     world3->geometryCount = 1;
     world3->geometries.initialize(world3->geometryCount);
-    GeometryConfig geometryConfig3 = GeometrySystem::generateCubeConfig(2, 2, 2, 1, 1, "Test_Cube_3", "MaterialTemplate");
-    world3->geometries.push(&GeometrySystem::acquireGeometry(geometryConfig3, true));
+    GeometryConfig geometryConfig3 = SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(2, 2, 2, 1, 1, "Test_Cube_3", "MaterialTemplate");
+    world3->geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(geometryConfig3, true));
     Transform& world3Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]);
     world3Transform.position = Vector3f{5, 0, 1};
     world3Transform.parent = state.worldEntities[1];
@@ -245,7 +249,7 @@ void Application::startup() {
     world3->generation = 0;
     GeometryUtils::destroyConfig(&geometryConfig3);
 
-    state.worldEntities[3] = ECSSystem.createEntity("Basic_Entity");
+    state.worldEntities[3] = EntityComponentSystem::createEntity("Basic_Entity");
     state.maxwell = state.worldEntities[3];
 
     auto& maxwellTransform = *EntityComponentSystem::getComponent<Transform>(state.maxwell);
@@ -254,7 +258,7 @@ void Application::startup() {
     maxwellTransform.bIsDirty = true;
 
     //Create UI Meshes
-    state.uiEntities[0] = ECSSystem.createEntity("Basic_UI");
+    state.uiEntities[0] = EntityComponentSystem::createEntity("Basic_UI");
     Mesh& ui1Mesh = *EntityComponentSystem::getComponent<Mesh>(state.uiEntities[0]);
     ui1Mesh.geometryCount = 1;
     ui1Mesh.geometries.initialize(ui1Mesh.geometryCount);
@@ -290,11 +294,11 @@ void Application::startup() {
         configUI.indices.setIndex(uiIndices[i], i);
     }
 
-    ui1Mesh.geometries[0] = &GeometrySystem::acquireGeometry(configUI, true);
+    ui1Mesh.geometries[0] = &SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(configUI, true);
     ui1Mesh.generation = 0;
 
     //Setup events
-    WorldRenderView& worldRenderView = *reinterpret_cast<WorldRenderView *>(masterRenderSystem.getRenderView("Fox_Fire_World_View"));
+    WorldRenderView& worldRenderView = *reinterpret_cast<WorldRenderView *>(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"));
     worldRenderView.subToEvent(swapTextureEvent);
 
     //Setup keymaps
@@ -370,14 +374,14 @@ void Application::startup() {
     basicKeymap->addBinding(KEY_ESCAPE, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{quit();}, "Game.Quit");
     basicKeymap->addBinding(KEY_1, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{swapTextureEvent.call();}, "Game.SwapTextures");
     basicKeymap->addBinding(KEY_2, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{loadModelsEvent.call();}, "Game.LoadModels");
-    basicKeymap->addBinding(KEY_3, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{masterRenderSystem.setFlag(RENDERER_CONFIG_FLAG_VSYNC, !masterRenderSystem.rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC));}, "Game.Vsync");
+    basicKeymap->addBinding(KEY_3, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{renderSystem->setFlag(RENDERER_CONFIG_FLAG_VSYNC, !renderSystem->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC));}, "Game.Vsync");
     basicKeymap->addBinding(KEY_4, KEYMAP_BIND_PRESS, 0, nullptr, [&state]KeymapLambda{state.debugConsole.setVisibility(!state.debugConsole.isVisible());}, "Game.DebugVisibility");
 
-    InputSystem::pushKeymap(basicKeymap);
+    inputSystem->pushKeymap(basicKeymap);
 
     loadModelsEvent.subscribe([this](){loadModels();});
 
-    masterConsole.registerCommand("exit", 0, [this](ConsoleCommandContext context){quit();});
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("exit", 0, [this](ConsoleCommandContext context){quit();});
 
     //Create the dynamic array for world geometries here and reuse the allocation every frame rather than destroying it.
     frameData.worldGeometries = FF_Memory::ff_allocate<DynamicArray<GeometryRenderData>>(DYNAMIC_ARRAY);
@@ -415,11 +419,11 @@ bool Application::update(const float deltaTime) {
     const Vector3f uiRotation = CameraUtils::getRotation(camera);
 
     //Get Mouse State
-    const bool leftDown = inputSystem.isButtonDown(BUTTON_LEFT);
-    const bool rightDown = inputSystem.isButtonDown(BUTTON_RIGHT);
+    const bool leftDown = inputSystem->isButtonDown(BUTTON_LEFT);
+    const bool rightDown = inputSystem->isButtonDown(BUTTON_RIGHT);
     int mouseX = 0;
     int mouseY = 0;
-    inputSystem.getMousePosition(mouseX, mouseY);
+    inputSystem->getMousePosition(mouseX, mouseY);
 
     //Convert to NDC
     const float ndcMouseX = FF_Math::convertFloatRange(static_cast<float>(mouseX), 0, state.width, -1, 1);
@@ -503,7 +507,7 @@ bool Application::update(const float deltaTime) {
     display += state.hoveredId == INVALID_ID_U32 ? "None" : toString(state.hoveredId);
     display += " Drawn Geometries: " + toString(drawCount) + "\n";
     display += "V-SYNC: ";
-    display += masterRenderSystem.rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC) ? "ON" : "OFF";
+    display += renderSystem->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC) ? "ON" : "OFF";
     display += "\nUpdate Time: " + toString(state.lastUpdateTime * 1000000, 3) + "us Render Time: " + toString(state.renderClock.getElapsedTime() * 1000000, 3) + "us";
 
     state.bitmapText.setText(display);
@@ -571,12 +575,12 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
 
     SkyboxPacketData skyboxPacketData{};
     skyboxPacketData.skybox = &state.skybox;
-    if (!masterRenderSystem.buildPacket(masterRenderSystem.getRenderView("Fox_Fire_Skybox_View"), &skyboxPacketData, renderPacket.views[0], frameAllocator)) {
+    if (!renderSystem->buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Skybox_View"), &skyboxPacketData, renderPacket.views[0], frameAllocator)) {
         Logger::logError("Failed to build skybox packet.");
         return false;
     }
 
-    if (!masterRenderSystem.buildPacket(masterRenderSystem.getRenderView("Fox_Fire_World_View"), frameData.worldGeometries, renderPacket.views[1], frameAllocator)) {
+    if (!renderSystem->buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"), frameData.worldGeometries, renderPacket.views[1], frameAllocator)) {
         Logger::logError("Failed to build world packet.");
         return false;
     }
@@ -604,7 +608,7 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
         texts[3] = &state.debugConsole.getEntry();
     }
     uiPacketData.texts = texts;
-    if (!masterRenderSystem.buildPacket(masterRenderSystem.getRenderView("Fox_Fire_UI_View"), &uiPacketData, renderPacket.views[2], frameAllocator)) {
+    if (!renderSystem->buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_UI_View"), &uiPacketData, renderPacket.views[2], frameAllocator)) {
         Logger::logError("Failed to build ui packet.");
         return false;
     }
@@ -615,7 +619,7 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
     pickPacketData.texts = uiPacketData.texts;
     pickPacketData.textCount = uiPacketData.textCount;
 
-    if (!masterRenderSystem.buildPacket(masterRenderSystem.getRenderView("Fox_Fire_Pick_View"), &pickPacketData, renderPacket.views[3], frameAllocator)) {
+    if (!renderSystem->buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Pick_View"), &pickPacketData, renderPacket.views[3], frameAllocator)) {
         Logger::logError("Failed to build pick packet.");
         return false;
     }

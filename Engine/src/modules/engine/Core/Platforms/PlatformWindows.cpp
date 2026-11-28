@@ -22,7 +22,7 @@ LRESULT CALLBACK win32ProcessMessage(HWND hwnd, unsigned int msg, WPARAM wParam,
             //Tells to OS that erasing will be handled by the engine to prevent flickering
             return 1;
         case WM_CLOSE:
-            EngineEvents::closeApplication();
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->closeApplication();
             return 1;
         case WM_DESTROY:
             PostQuitMessage(0);
@@ -32,7 +32,7 @@ LRESULT CALLBACK win32ProcessMessage(HWND hwnd, unsigned int msg, WPARAM wParam,
             GetClientRect(hwnd, &rect);
             const auto width = static_cast<short>(rect.right - rect.left);
             const auto height = static_cast<short>(rect.bottom - rect.top);
-            EngineEvents::resizeApplication(EngineInputContext{width, height});
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->resizeApplication(EngineInputContext{width, height});
             break;
         }
         case WM_KEYDOWN:
@@ -203,7 +203,7 @@ void PlatformWindows::addMouseInput(int x, int y, int z) {
     mouseInputs.emplace(x, y, z);
 }
 
-void PlatformWindows::printConsoleMessage(const char *message, unsigned char color) {
+void PlatformWindows::printConsoleMessage(const char *message, const unsigned char color) {
     HANDLE consoleHandle = GetStdHandle(STD_OUTPUT_HANDLE);
     if (!(color > 4 || color < 0)) {
         static unsigned char colors[5] = {64, 4, 6, 2, 1};
@@ -212,7 +212,9 @@ void PlatformWindows::printConsoleMessage(const char *message, unsigned char col
 
     OutputDebugStringA(message);
 
-    cout << message << endl;
+    const ULong length = strlen(message);
+    DWORD written = 0;
+    WriteConsoleA(GetStdHandle(STD_OUTPUT_HANDLE), message, length, &written, nullptr);
 }
 
 void PlatformWindows::printConsoleError(const char* message, const unsigned char color) {
@@ -224,7 +226,9 @@ void PlatformWindows::printConsoleError(const char* message, const unsigned char
 
     OutputDebugStringA(message);
 
-    cerr << message << endl;
+    const ULong length = strlen(message);
+    DWORD written = 0;
+    WriteConsoleA(GetStdHandle(STD_ERROR_HANDLE), message, length, &written, nullptr);
 }
 
 bool PlatformWindows::createSurface() {

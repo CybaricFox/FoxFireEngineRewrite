@@ -36,11 +36,11 @@ void InputKeymap::destroy() {
 void InputKeymap::activate(IInputConsumer *consumer) {
     inputConsumer = consumer;
 
-    InputSystem::pushKeymap(&inputKeymap);
+    SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pushKeymap(&inputKeymap);
 }
 
 void InputKeymap::deactivate() {
-    InputSystem::pullKeymap();
+    SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pullKeymap();
 
     inputConsumer = nullptr;
 }

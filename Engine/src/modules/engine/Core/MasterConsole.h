@@ -39,19 +39,21 @@ struct ConsoleCommand {
     std::function<void(ConsoleCommandContext)> function = nullptr;
 };
 
-class FOXFIRE_API MasterConsole {
+class FOXFIRE_API MasterConsole final : public ISystem{
 private:
-    static MasterConsole* instance;
     unsigned char consoleCount = 0;
     IConsole** consoles = nullptr;
     DynamicArray<ConsoleCommand> commands{};
 
 public:
-    void initialize();
-    void shutdown();
+    explicit MasterConsole(const ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* config) override;
+    void shutdownSystem() override;
 
-    static void registerConsole(IConsole* console);
-    static void writeLine(LogLevel level, const String &message);
-    static bool registerCommand(const String &name, unsigned char argumentCount, const std::function<void(ConsoleCommandContext)> &function);
-    static bool executeCommand(String commandLine);
+    void registerConsole(IConsole* console);
+    void writeLine(LogLevel level, const String &message);
+    bool registerCommand(const String &name, unsigned char argumentCount, const std::function<void(ConsoleCommandContext)> &function);
+    bool executeCommand(String commandLine);
 };

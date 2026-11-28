@@ -13,13 +13,10 @@
 #include "EngineLoaders/SystemFontLoader.h"
 #include "EngineLoaders/TextLoader.h"
 
-ResourceSystem* ResourceSystem::instance = nullptr;
-
-bool ResourceSystem::initialize(const String &path, const unsigned int initialCapacity) {
-    instance = this;
-
-    loaders.initialize(initialCapacity);
-    assetsPath = path;
+bool ResourceSystem::initializeSystem(ISystemConfig *config) {
+    ResourceSystemConfig& newConfig = *reinterpret_cast<ResourceSystemConfig*>(config);
+    loaders.initialize(newConfig.initialCapacity);
+    assetsPath = newConfig.path;
 
     //Register engine loaders
     registerLoader(FF_Memory::ff_allocate<ImageLoader>(RESOURCE));
@@ -35,7 +32,7 @@ bool ResourceSystem::initialize(const String &path, const unsigned int initialCa
     return true;
 }
 
-void ResourceSystem::shutdown() {
+void ResourceSystem::shutdownSystem() {
     for (IResourceLoader* loader : loaders) {
         FF_Memory::ff_free<IResourceLoader>(loader, RESOURCE, loader->getMemorySize());
     }
@@ -68,10 +65,10 @@ bool ResourceSystem::load(const String &name, const ResourceType type, Resource 
         return false;
     }
 
-    for (IResourceLoader* loader : instance->loaders) {
+    for (IResourceLoader* loader : loaders) {
         if (loader->getId() != INVALID_ID_U32 && loader->getType() == type) {
             outResource.loaderId = loader->getId();
-            return loader->load(name, outResource, instance->assetsPath, params);
+            return loader->load(name, outResource, assetsPath, params);
         }
     }
 
@@ -100,7 +97,7 @@ bool ResourceSystem::loadCustom(const String &name, const String &type, Resource
 void ResourceSystem::unload(Resource &resource) {
     if (resource.loaderId == INVALID_ID_U32) return;
 
-    IResourceLoader& loader = *instance->loaders[resource.loaderId];
+    IResourceLoader& loader = *loaders[resource.loaderId];
     if (loader.getId() == INVALID_ID_U32) return;
 
     loader.unload(resource);

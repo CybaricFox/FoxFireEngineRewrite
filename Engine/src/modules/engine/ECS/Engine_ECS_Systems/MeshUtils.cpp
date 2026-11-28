@@ -19,14 +19,14 @@ unsigned int MeshUtils::loadMeshSuccess(void *params) {
     mesh.geometryCount = meshParams.meshResource.dataSize;
     mesh.geometries.initialize(mesh.geometryCount);
     for (unsigned int i = 0; i < mesh.geometryCount; i++) {
-        mesh.geometries.push(&GeometrySystem::acquireGeometry((*geometryConfigs)[i], true));
+        mesh.geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry((*geometryConfigs)[i], true));
     }
 
     mesh.generation++;
 
     Logger::logDebug("Successfully loaded mesh " + meshParams.name);
 
-    ResourceSystem::unload(meshParams.meshResource);
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(meshParams.meshResource);
 
     return 0;
 }
@@ -34,14 +34,14 @@ unsigned int MeshUtils::loadMeshSuccess(void *params) {
 unsigned int MeshUtils::loadMeshFailed(void *params) {
     MeshParams& meshParams = *static_cast<MeshParams *>(params);
     Logger::logError("Failed to load mesh " + meshParams.name);
-    ResourceSystem::unload(meshParams.meshResource);
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(meshParams.meshResource);
     return 0;
 }
 
 bool MeshUtils::loadMeshStart(void *params, void *result) {
     MeshParams& meshParams = *static_cast<MeshParams *>(params);
 
-    const bool loadResult = ResourceSystem::load(meshParams.name, RESOURCE_TYPE_MESH, meshParams.meshResource, nullptr);
+    const bool loadResult = SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(meshParams.name, RESOURCE_TYPE_MESH, meshParams.meshResource, nullptr);
 
     meshParams.copyTo(static_cast<IThreadParam *>(result));
 
@@ -72,7 +72,7 @@ void MeshUtils::unloadMesh(const unsigned int meshEntity) {
     if (!mesh) return;
 
     for (unsigned int i = 0; i < mesh->geometryCount; i++) {
-        GeometrySystem::releaseGeometry(*mesh->geometries[i]);
+        SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->releaseGeometry(*mesh->geometries[i]);
     }
 
     mesh->geometries.shutdown();

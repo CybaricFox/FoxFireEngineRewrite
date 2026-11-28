@@ -14,10 +14,8 @@
 
 #include <foxfire_export.h>
 
-#include "MaterialSystem.h"
 #include "IRendererBackend.h"
 #include "src/modules/engine/Library/GeometryUtils.h"
-#include "src/modules/engine/Resources/EngineResourceTypes.h"
 
 #define DEFAULT_GEOMETRY_NAME "default"
 
@@ -30,12 +28,15 @@ struct GeometryContext {
     bool bAutoRelease = false;
 };
 
+struct GeometrySystemConfig : ISystemConfig {
+    unsigned int initialCapacity = 0;
+};
+
 /**
  * @brief Abstract class that controls geometry.
  */
-class FOXFIRE_API GeometrySystem {
+class FOXFIRE_API GeometrySystem final : public ISystem {
 private:
-    static GeometrySystem* instance;
     unsigned long memorySize = 0;
     //GeometryConfig config{};
     Geometry default3DGeometry{};
@@ -47,11 +48,12 @@ private:
     bool createGeometry(GeometryConfig &config, Geometry &geometry);
     void destroyGeometry(Geometry& geometry) const;
 
-    IRendererBackend* backendRef = nullptr;
-
 public:
-    bool initialize(unsigned int initialCapacity, IRendererBackend *backend);
-    void shutdown();
+    explicit GeometrySystem(const ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* config) override;
+    void shutdownSystem() override;
 
     /**
      * @brief Returns the default geometry for 3d.
@@ -83,7 +85,7 @@ public:
      * @param materialName
      * @return
      */
-    static GeometryConfig generatePlaneConfig(float width, float height, unsigned int xCount, unsigned int yCount, float xTile, float yTile, const String &name, const String &materialName);
+    GeometryConfig generatePlaneConfig(float width, float height, unsigned int xCount, unsigned int yCount, float xTile, float yTile, const String &name, const String &materialName);
 
     /**
      * @brief Generates a cube from the given arguments.
@@ -96,7 +98,7 @@ public:
      * @param materialName
      * @return
      */
-    static GeometryConfig generateCubeConfig(float width, float height, float depth, float xTile, float yTile, const String &name, const String &materialName);
+    GeometryConfig generateCubeConfig(float width, float height, float depth, float xTile, float yTile, const String &name, const String &materialName);
 
     /**
      * @brief Fetches geometry from where the user stores it, or creates it if it doesn't exist.
@@ -104,6 +106,6 @@ public:
      * @param autoRelease Whether to destroy the geometry when no references remain.
      * @return The acquired geometry, or default if something goes wrong.
      */
-    static Geometry& acquireGeometry(GeometryConfig &config, bool autoRelease);
-    static void releaseGeometry(const Geometry& geometry);
+    Geometry& acquireGeometry(GeometryConfig &config, bool autoRelease);
+    void releaseGeometry(const Geometry& geometry);
 };

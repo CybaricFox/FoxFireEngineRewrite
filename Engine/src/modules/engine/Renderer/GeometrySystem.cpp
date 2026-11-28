@@ -4,7 +4,8 @@
 
 #include "GeometrySystem.h"
 
-GeometrySystem* GeometrySystem::instance = nullptr;
+#include "RenderSystem.h"
+#include "MaterialSystem.h"
 
 Geometry & GeometrySystem::acquireGeometry(const unsigned int id) {
     if (id == INVALID_ID_U32 || geometries.get(id)->geometry.id == INVALID_ID_U32) {
@@ -33,12 +34,12 @@ bool GeometrySystem::createDefaultGeometries() {
 
     unsigned int indices3D[6] = {0, 1, 2, 0, 3, 1};
 
-    if (!backendRef->createGeometry(default3DGeometry, sizeof(Vertex3d), 4, vertices3D, sizeof(unsigned int),6 , indices3D)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createGeometry(default3DGeometry, sizeof(Vertex3d), 4, vertices3D, sizeof(unsigned int),6 , indices3D)) {
         Logger::logFatal("Failed to create default 3D geometry!");
         return false;
     }
 
-    default3DGeometry.material = &MaterialSystem::getDefaultMaterial();
+    default3DGeometry.material = &SystemManager::getSystem<MaterialSystem>(SYSTEM_TYPE_MATERIAL)->getDefaultMaterial();
 
     //2d geometry
     Vertex3d vertices2D[4];
@@ -55,18 +56,18 @@ bool GeometrySystem::createDefaultGeometries() {
 
     unsigned int indices2D[6] = {2, 1, 0, 3, 0, 1};
 
-    if (!backendRef->createGeometry(default2DGeometry, sizeof(Vertex2d), 4, vertices2D, sizeof(unsigned int),6 , indices2D)) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createGeometry(default2DGeometry, sizeof(Vertex2d), 4, vertices2D, sizeof(unsigned int),6 , indices2D)) {
         Logger::logFatal("Failed to create default 2D geometry!");
         return false;
     }
 
-    default2DGeometry.material = &MaterialSystem::getDefaultMaterial();
+    default2DGeometry.material = &SystemManager::getSystem<MaterialSystem>(SYSTEM_TYPE_MATERIAL)->getDefaultMaterial();
 
     return true;
 }
 
 bool GeometrySystem::createGeometry(GeometryConfig &config, Geometry &geometry) {
-    if (!backendRef->createGeometry(geometry, config.vertices.getSize(), config.vertices.getCount(), config.vertices.getVertex(0), config.indices.getSize(), config.indices.getCount(), config.indices.getIndex(0))) {
+    if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createGeometry(geometry, config.vertices.getSize(), config.vertices.getCount(), config.vertices.getVertex(0), config.indices.getSize(), config.indices.getCount(), config.indices.getIndex(0))) {
         geometries.get(geometry.id)->referenceCount = 0;
         geometries.get(geometry.id)->bAutoRelease = false;
         geometry.id = INVALID_ID_U32;
@@ -81,28 +82,25 @@ bool GeometrySystem::createGeometry(GeometryConfig &config, Geometry &geometry) 
     geometry.extent.max = config.maxExtent;
 
     if (!config.materialName.isEmpty()) {
-        geometry.material = &MaterialSystem::acquireMaterial(config.materialName);
+        geometry.material = &SystemManager::getSystem<MaterialSystem>(SYSTEM_TYPE_MATERIAL)->acquireMaterial(config.materialName);
     }
 
     return true;
 }
 
 void GeometrySystem::destroyGeometry(Geometry &geometry) const {
-    backendRef->destroyGeometry(geometry);
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->destroyGeometry(geometry);
 
     if (geometry.material && !geometry.material->name.isEmpty()) {
-        MaterialSystem::releaseMaterial(geometry.material->name);
+        SystemManager::getSystem<MaterialSystem>(SYSTEM_TYPE_MATERIAL)->releaseMaterial(geometry.material->name);
     }
 
     geometry = Geometry{};
 }
 
-bool GeometrySystem::initialize(const unsigned int initialCapacity, IRendererBackend *backend) {
-    instance = this;
-
-    backendRef = backend;
-
-    geometries.initialize(initialCapacity);
+bool GeometrySystem::initializeSystem(ISystemConfig *config) {
+    GeometrySystemConfig& geometryConfig = *reinterpret_cast<GeometrySystemConfig*>(config);
+    geometries.initialize(geometryConfig.initialCapacity);
 
     if (!createDefaultGeometries()) {
         Logger::logFatal("Failed to create default geometry");
@@ -112,9 +110,7 @@ bool GeometrySystem::initialize(const unsigned int initialCapacity, IRendererBac
     return true;
 }
 
-void GeometrySystem::shutdown() {
-    backendRef = nullptr;
-
+void GeometrySystem::shutdownSystem() {
     geometries.shutdown();
 }
 
@@ -370,17 +366,17 @@ GeometryConfig GeometrySystem::generateCubeConfig(float width, float height, flo
 Geometry & GeometrySystem::acquireGeometry(GeometryConfig &config, const bool autoRelease) {
     Geometry* geometry = nullptr;
 
-    const unsigned int index = instance->geometries.assign();
-    GeometryContext& context = *instance->geometries.get(index);
+    const unsigned int index = geometries.assign();
+    GeometryContext& context = *geometries.get(index);
 
     context.bAutoRelease = autoRelease;
     context.referenceCount = 1;
     geometry = &context.geometry;
     geometry->id = index;
 
-    if (!instance->createGeometry(config, *geometry)) {
+    if (!createGeometry(config, *geometry)) {
         Logger::logError("Failed to create geometry!");
-        return instance->default3DGeometry;
+        return default3DGeometry;
     }
 
     return *geometry;
@@ -392,7 +388,7 @@ void GeometrySystem::releaseGeometry(const Geometry &geometry) {
         return;
     }
 
-    GeometryContext& context = *instance->geometries.get(geometry.id);
+    GeometryContext& context = *geometries.get(geometry.id);
 
     if (context.geometry.id != geometry.id) {
         Logger::logFatal("Geometry ID mismatch detected!");
@@ -404,7 +400,7 @@ void GeometrySystem::releaseGeometry(const Geometry &geometry) {
     }
 
     if (context.referenceCount == 0 && context.bAutoRelease) {
-        instance->destroyGeometry(context.geometry);
+        destroyGeometry(context.geometry);
         context.bAutoRelease = false;
     }
 }

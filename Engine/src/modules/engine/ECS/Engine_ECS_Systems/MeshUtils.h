@@ -7,6 +7,7 @@
 #include "src/modules/engine/ECS/Engine_Components/Mesh.h"
 #include "src/modules/engine/Library/InstanceTracker.h"
 #include "src/modules/engine/Renderer/GeometrySystem.h"
+#include "src/modules/engine/Threads/JobSystem.h"
 
 /**
  *  @file MeshUtils.h

@@ -204,30 +204,32 @@ struct EngineEventCallback {
     Keys expectedKey = MAX_KEYS;
 };
 
-class FOXFIRE_API EngineEvents {
+/**
+ * @brief Controls pre-determined events used throughout the system. Custom events should use the EventSystem instead.
+ */
+class FOXFIRE_API EngineEvents final : public ISystem{
 private:
     /** @brief Array of Listeners. There is one array per event code. */
     DynamicArray<DynamicArray<EngineEventCallback>> subscribers{};
 
-    /** @brief reference to the instance for use with platform static calls */
-    static EngineEvents* instance;
-
 public:
-    void initialize();
-    void shutdown();
+    explicit EngineEvents(const ULong size) : ISystem(size) {}
+
+    bool initializeSystem(ISystemConfig* config) override;
+    void shutdownSystem() override;
 
     /**
      * @brief Closes the application
      */
-    static void closeApplication();
+    void closeApplication();
 
     /**
      * @brief Resizes the application
      * @param context Contains input data
      */
-    static void resizeApplication(EngineInputContext context);
-    static void callRenderTargetRefresh() {instance->callEvent(REFRESH_RENDER_TARGETS, {});}
-    static void callMouseHover(const short id) {instance->callEvent(MOUSE_HOVER, {id});}
+    void resizeApplication(EngineInputContext context);
+    void callRenderTargetRefresh() {callEvent(REFRESH_RENDER_TARGETS, {});}
+    void callMouseHover(const short id) {callEvent(MOUSE_HOVER, {id});}
 
     /**
      * @brief Subscribes a listener to a specific event code.
@@ -236,14 +238,14 @@ public:
      * @param id Id of the listener
      * @param key The key to listen for (If Applicable)
      */
-    static void subscribe(EngineEventCode code, const std::function<void(EngineInputContext)>& function, const String& id, Keys key = MAX_KEYS);
+    void subscribe(EngineEventCode code, const std::function<void(EngineInputContext)>& function, const String& id, Keys key = MAX_KEYS);
 
     /**
      * @brief Removes a listener from an event code.
      * @param code Code to check
      * @param id Id of the Listener to remove
      */
-    static void unsubscribe(EngineEventCode code, const String& id) ;
+    void unsubscribe(EngineEventCode code, const String& id) ;
 
     /**
      * @brief Call all listeners for this event code. Checks the required key for each listener before calling.

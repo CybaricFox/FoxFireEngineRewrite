@@ -63,6 +63,37 @@ bool FF_Memory::getSizeAndAlignment(void *memory, ULong &size, unsigned short &a
     return memorySystem->allocator.getSizeAndAlignment(memory, size, alignment);
 }
 
+FF_Memory *FF_Memory::initialize(ISystemConfig *systemConfig) {
+    MemoryConfig& newConfig = *reinterpret_cast<MemoryConfig *>(systemConfig);
+    constexpr unsigned long systemMemoryRequirement = sizeof(FF_Memory);
+    const unsigned long allocationRequirement = DynamicAllocator::getMemoryRequirement(newConfig.totalAllocationSize);
+
+    void* memory = Platform::platform_allocate(systemMemoryRequirement + allocationRequirement, false);
+    if (!memory) {
+        Logger::logFatal("Memory system failed to allocate.");
+        return nullptr;
+    }
+
+    memorySystem = new (memory) FF_Memory(sizeof(FF_Memory));
+    memorySystem->config = newConfig;
+    memorySystem->allocationCount = 0;
+    memorySystem->allocationMemoryRequirement = allocationRequirement;
+    memorySystem->memoryData = MemoryStats{};
+
+    //Initialize the dynamic allocator
+    void* allocatorMemory = static_cast<unsigned char *>(memory) + systemMemoryRequirement;
+    memorySystem->allocator.initialize(memorySystem->config.totalAllocationSize, allocatorMemory);
+
+    //Setup mutex for memory system
+    if (!Platform::createMutex(memorySystem->allocationMutex)) {
+        Logger::logFatal("Memory system failed to create mutex.");
+        return nullptr;
+    }
+
+    Logger::logDebug("Memory system allocated successfully with " + toString(memorySystem->config.totalAllocationSize) + " bytes.");
+    return memorySystem;
+}
+
 void FF_Memory::reportAllocation(const ULong size, const MemoryTag tag) {
     if (!Platform::lockMutex(memorySystem->allocationMutex)) {
         Logger::logFatal("Failed to lock allocation mutex while reporting an allocation.");
@@ -206,37 +237,7 @@ String FF_Memory::getMemoryUsage() {
     return outString;
 }
 
-bool FF_Memory::initialize(const MemoryConfig config) {
-    constexpr unsigned long systemMemoryRequirement = sizeof(FF_Memory);
-    const unsigned long allocationRequirement = DynamicAllocator::getMemoryRequirement(config.totalAllocationSize);
-
-    void* memory = Platform::platform_allocate(systemMemoryRequirement + allocationRequirement, false);
-    if (!memory) {
-        Logger::logFatal("Memory system failed to allocate.");
-        return false;
-    }
-
-    memorySystem = new (memory) FF_Memory();
-    memorySystem->config = config;
-    memorySystem->allocationCount = 0;
-    memorySystem->allocationMemoryRequirement = allocationRequirement;
-    memorySystem->memoryData = MemoryStats{};
-
-    //Initialize the dynamic allocator
-    void* allocatorMemory = static_cast<unsigned char *>(memory) + systemMemoryRequirement;
-    memorySystem->allocator.initialize(config.totalAllocationSize, allocatorMemory);
-
-    //Setup mutex for memory system
-    if (!Platform::createMutex(memorySystem->allocationMutex)) {
-        Logger::logFatal("Memory system failed to create mutex.");
-        return false;
-    }
-
-    Logger::logDebug("Memory system allocated successfully with " + toString(config.totalAllocationSize) + " bytes.");
-    return true;
-}
-
-void FF_Memory::shutdown() {
+void FF_Memory::shutdownSystem() {
     if (memorySystem) {
         Platform::destroyMutex(memorySystem->allocationMutex);
 
@@ -244,6 +245,8 @@ void FF_Memory::shutdown() {
         std::destroy_at(memorySystem);
         Platform::platform_free(memorySystem, false);
         memorySystem = nullptr;
+
+        Platform::destroyPlatform();
     }
 }
 

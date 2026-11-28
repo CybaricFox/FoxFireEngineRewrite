@@ -28,13 +28,15 @@ struct TextureLoadParams final : ThreadParam<TextureLoadParams> {
     Resource imageResource{};
 };
 
+struct TextureSystemConfig : ISystemConfig {
+    unsigned int initialCapacity = 0;
+};
+
 /**
  * @brief Abstract class that controls textures.
  */
-class FOXFIRE_API TextureSystem {
+class FOXFIRE_API TextureSystem final : public ISystem{
 private:
-    static TextureSystem* instance;
-
     Texture defaultDiffuseTexture{};
     Texture defaultSpecularTexture{};
     Texture defaultNormalTexture{};
@@ -52,15 +54,16 @@ private:
     static unsigned int textureLoadFail(void* params);
     static bool textureLoadStart(void *params, void *result);
 
-    IRendererBackend* backendRef = nullptr;
-
 public:
-    bool initialize(unsigned int initialCapacity, IRendererBackend *backend);
-    void shutdown();
+    explicit TextureSystem(ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* config) override;
+    void shutdownSystem() override;
 
-    static Texture& getDefaultDiffuseTexture() {return instance->defaultDiffuseTexture;}
-    static Texture& getDefaultSpecularTexture() {return instance->defaultSpecularTexture;}
-    static Texture& getDefaultNormalTexture() {return instance->defaultNormalTexture;}
+    Texture& getDefaultDiffuseTexture() {return defaultDiffuseTexture;}
+    Texture& getDefaultSpecularTexture() {return defaultSpecularTexture;}
+    Texture& getDefaultNormalTexture() {return defaultNormalTexture;}
 
     /**
      * @brief Fetches a texture from wherever the user stores it. Creates it if it doesn't exist.
@@ -71,17 +74,17 @@ public:
      * @param useCase
      * @return The texture or default if something goes wrong.
      */
-    static Texture &acquireTexture(bool autoRelease, bool skipLoad, const String &fileName, TextureUseCase useCase);
-    static Texture& acquireWritableTexture(const String &name, unsigned int width, unsigned int height, unsigned char channelCount, bool isTransparent);
-    static Texture& acquireCubeTexture(const String &name, bool autoRelease);
+    Texture &acquireTexture(bool autoRelease, bool skipLoad, const String &fileName, TextureUseCase useCase);
+    Texture& acquireWritableTexture(const String &name, unsigned int width, unsigned int height, unsigned char channelCount, bool isTransparent);
+    Texture& acquireCubeTexture(const String &name, bool autoRelease);
 
     /**
      * @brief Clears the texture if it has no references.
      * @param name Name of the texture.
      */
-    static void releaseTexture(const String &name);
+    void releaseTexture(const String &name);
 
-    static bool writeData(Texture &texture, unsigned offset, unsigned size, const unsigned char *data);
-    static void wrapTexture(const String &name, unsigned int width, unsigned int height, unsigned int channelCount, bool isTransparent, bool
+    bool writeData(Texture &texture, unsigned offset, unsigned size, const unsigned char *data);
+    void wrapTexture(const String &name, unsigned int width, unsigned int height, unsigned int channelCount, bool isTransparent, bool
                             isWritable, bool registerTexture, void *data, Texture &outTexture);
 };

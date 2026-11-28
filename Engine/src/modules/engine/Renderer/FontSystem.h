@@ -6,7 +6,6 @@
 #include "../UserInterface/UIText.h"
 #include "src/modules/engine/Library/AssetMap.h"
 #include "src/modules/engine/Library/String.h"
-#include "src/modules/engine/Renderer/TextureSystem.h"
 #include "src/modules/engine/Resources/EngineResourceTypes.h"
 #include "src/modules/engine/Resources/FontTypes.h"
 #include "foxfire_export.h"
@@ -23,28 +22,6 @@
  *  @copyright (c) 2026
  */
 
-struct SystemFontConfig {
-    String name{};
-    unsigned short defaultSize = 12;
-    String resourceName{};
-};
-
-struct BitmapFontConfig {
-    String name{};
-    unsigned short size = 0;
-    String resourceName{};
-};
-
-struct FontSystemConfig {
-    unsigned char defaultSystemFontCount = 0;
-    SystemFontConfig* systemFontConfigs = nullptr;
-    unsigned char defaultBitmapFontCount = 0;
-    BitmapFontConfig* bitmapFontConfigs = nullptr;
-    unsigned char maxSystemFonts = 0;
-    unsigned char maxBitmapFonts = 0;
-    bool bAutoRelease = false;
-};
-
 struct BitmapFontData {
     Resource loadedResource{};
     BitmapFontResourceData* resourceData = nullptr;
@@ -57,12 +34,8 @@ struct SystemFontVariantData {
 
 struct SystemFontData;
 
-class FOXFIRE_API FontSystem {
+class FOXFIRE_API FontSystem final : public ISystem {
 private:
-    static FontSystem* instance;
-
-    IRendererBackend* backendRef = nullptr;
-
     FontSystemConfig config{};
     AssetMap<BitmapFontData> bitmapFonts{};
 
@@ -70,15 +43,18 @@ private:
     bool loadBitmapFont(const BitmapFontConfig& newConfig);
     bool setupFontData(FontData& font) const;
     void cleanupFontData(FontData& font) const;
-    bool createSystemFontVariant(SystemFontData &font, unsigned short size, const String &fontName, FontData &outVariant);
+    bool createSystemFontVariant(const SystemFontData &font, unsigned short size, const String &fontName, FontData &outVariant);
     bool rebuildSystemFontVariantAtlas(const SystemFontData& font, FontData& variant);
     bool verifySystemFontVariantSize(const SystemFontData &font, FontData &variant, const String &text);
 
 public:
-    bool initialize(const FontSystemConfig &newConfig, IRendererBackend *backendSystemRef);
-    void shutdown();
+    explicit FontSystem(const ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* newConfig) override;
+    void shutdownSystem() override;
 
-    static bool acquireFont(const String &fontName, unsigned short fontSize, UIText& text);
+    bool acquireFont(const String &fontName, unsigned short fontSize, UIText& text);
     bool releaseFont(UIText &text);
 
     /**
@@ -87,5 +63,5 @@ public:
      * @param text The string to check.
      * @return
      */
-    static bool verifyAtlas(FontData &font, const String &text);
+    bool verifyAtlas(FontData &font, const String &text);
 };

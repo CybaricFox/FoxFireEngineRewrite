@@ -8,7 +8,6 @@
 #include "src/modules/engine/Memory/DynamicArray.h"
 #include "src/modules/engine/Memory/LinearAllocator.h"
 #include "src/modules/engine/Resources/EngineResourceTypes.h"
-#include "src/modules/engine/Renderer/ShaderSystem.h"
 #include "src/modules/engine/UserInterface/UIText.h"
 
 /**

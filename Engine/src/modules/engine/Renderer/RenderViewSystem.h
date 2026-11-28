@@ -4,6 +4,8 @@
 
 #pragma once
 #include "IRenderView.h"
+#include "RenderSystem.h"
+#include "src/modules/engine/Library/AssetMap.h"
 
 /**
  *  @file RenderViewSystem.h
@@ -17,22 +19,25 @@
  *  @copyright (c) 2026
  */
 
-struct RenderViewSystemConfig {
+struct RenderViewSystemConfig : ISystemConfig {
     unsigned short maxViewCount = 0;
 };
 
-class FOXFIRE_API RenderViewSystem {
+class FOXFIRE_API RenderViewSystem final : public ISystem{
 private:
+    RenderSystem* renderSystem = nullptr;
+
     AssetMap<IRenderView*> assets{};
     unsigned int maxViewCount = 0;
-
-    IRendererBackend* backendRef = nullptr;
 
     void regenerateRenderTargets(IRenderView& view) const;
 
 public:
-    bool initialize(RenderViewSystemConfig config, IRendererBackend *backend);
-    void shutdown();
+    explicit RenderViewSystem(const ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* newConfig) override;
+    void shutdownSystem() override;
 
     IRenderView *getRenderView(const String &name);
 

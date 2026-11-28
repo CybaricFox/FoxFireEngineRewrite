@@ -4,16 +4,13 @@
 
 #include "InputSystem.h"
 
-#include <stack>
-
 #include "../Library/Logger.h"
 #include "Keymaps/InputKeymap.h"
+#include "src/modules/engine/Core/SystemManager.h"
 #include "src/modules/engine/Memory/FF_Memory.h"
 
-InputSystem* InputSystem::instance = nullptr;
-
 bool InputSystem::isKeyDown(const Keys key) {
-    return instance->keyboardState[key] == true;
+    return keyboardState[key] == true;
 }
 
 bool InputSystem::isKeyUp(const Keys key) const {
@@ -41,13 +38,13 @@ void InputSystem::pushKeymap(Keymap* map) {
         Logger::logError("Cannot push a null keymap into the input system.");
         return;
     }
-    if (!instance->keymaps.push(map)) {
+    if (!keymaps.push(map)) {
         Logger::logError("Failed to push keymap");
     }
 }
 
 void InputSystem::pullKeymap() {
-    if (!instance->keymaps.pull()) {
+    if (!keymaps.pull()) {
         Logger::logError("Failed to pull keymap");
     }
 }
@@ -103,21 +100,14 @@ void InputSystem::update(double deltaTime) {
     FF_Memory::ff_copy(previousMouseButtons, mouseButtons, sizeof(mouseButtons));
 }
 
-void InputSystem::initialize(EngineEvents *engineEventsRef) {
-    instance = this;
-
+bool InputSystem::initializeSystem(ISystemConfig *config) {
     keymaps.initialize();
     InputKeymap::initialize();
 
-    engineEventsSystemRef = engineEventsRef;
-
-    Logger::logInfo("Input subsystem initialized!");
+    return true;
 }
 
-void InputSystem::shutdown() {
-    engineEventsSystemRef = nullptr;
-    instance = nullptr;
-
+void InputSystem::shutdownSystem() {
     keymaps.getData()[0]->destroy();
     FF_Memory::ff_free<Keymap>(keymaps.getData()[0], GAME);
     InputKeymap::destroy();
@@ -140,7 +130,7 @@ void InputSystem::processKey(const Keys key, const bool bIsPressed) {
     //Now fire basic input events
     EngineInputContext context{};
     context.key = key;
-    engineEventsSystemRef->callEvent(bIsPressed ? KEY_PRESSED : KEY_RELEASED, context);
+    engineEvents->callEvent(bIsPressed ? KEY_PRESSED : KEY_RELEASED, context);
 }
 
 void InputSystem::processButton(const Buttons button, const bool bIsPressed) {
@@ -150,7 +140,7 @@ void InputSystem::processButton(const Buttons button, const bool bIsPressed) {
     mouseButtons[button] = bIsPressed;
     EngineInputContext context{};
     context.key = button;
-    engineEventsSystemRef->callEvent(bIsPressed ? BUTTON_PRESSED : BUTTON_RELEASED, context);
+    engineEvents->callEvent(bIsPressed ? BUTTON_PRESSED : BUTTON_RELEASED, context);
 }
 
 void InputSystem::processMouseMove(const short x, const short y) {
@@ -161,11 +151,11 @@ void InputSystem::processMouseMove(const short x, const short y) {
     EngineInputContext context{};
     context.mouseX = x;
     context.mouseY = y;
-    engineEventsSystemRef->callEvent(MOUSE_MOVED, context);
+    engineEvents->callEvent(MOUSE_MOVED, context);
 }
 
 void InputSystem::processMouseScroll(const char z) const {
     EngineInputContext context{};
     context.mouseZ = z;
-    engineEventsSystemRef->callEvent(MOUSE_WHEEL, context);
+    engineEvents->callEvent(MOUSE_WHEEL, context);
 }

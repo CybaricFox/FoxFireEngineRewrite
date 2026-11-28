@@ -10,7 +10,7 @@
 #include "src/modules/engine/ECS/Engine_Components/Mesh.h"
 #include "src/modules/engine/ECS/Engine_Components/Transform.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/TransformUtils.h"
-#include "src/modules/engine/Renderer/MasterRenderSystem.h"
+#include "src/modules/engine/Renderer/RenderSystem.h"
 #include "src/modules/engine/Renderer/RenderPacketTypes.h"
 #include "src/modules/engine/Renderer/ShaderSystem.h"
 
@@ -18,23 +18,23 @@ bool UIRenderView::initialize(const unsigned long newSize) {
     IRenderView::initialize(newSize);
     const String shaderName = "Fox_Fire_UI_Shader";
     Resource configResource{};
-    if (!ResourceSystem::load(shaderName, RESOURCE_TYPE_SHADER, configResource)) {
+    if (!SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->load(shaderName, RESOURCE_TYPE_SHADER, configResource)) {
         Logger::logError("Failed to load ui shader.");
         return false;
     }
 
     ShaderConfig& config = *static_cast<ShaderConfig *>(configResource.data);
-    if (!ShaderSystem::createShader(config, renderpasses[0])) {
+    if (!SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->createShader(config, renderpasses[0])) {
         Logger::logError("Failed to create ui shader.");
         return false;
     }
 
-    ResourceSystem::unload(configResource);
+    SystemManager::getSystem<ResourceSystem>(SYSTEM_TYPE_RESOURCE)->unload(configResource);
 
-    shader = ShaderSystem::getShader(!customShaderName.isEmpty() ? customShaderName : shaderName);
-    diffuseMapLocation = ShaderSystem::getUniformIndex(*shader, "diffuse_texture");
-    diffuseColorLocation = ShaderSystem::getUniformIndex(*shader, "diffuse_color");
-    modelLocation = ShaderSystem::getUniformIndex(*shader, "model");
+    shader = SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getShader(!customShaderName.isEmpty() ? customShaderName : shaderName);
+    diffuseMapLocation = SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getUniformIndex(*shader, "diffuse_texture");
+    diffuseColorLocation = SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getUniformIndex(*shader, "diffuse_color");
+    modelLocation = SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER)->getUniformIndex(*shader, "model");
     nearClip = -100;
     farClip = 100;
     projectionMatrix = MatrixUtils::orthographic(0, 1280, 720, 0, nearClip, farClip);
@@ -90,17 +90,21 @@ bool UIRenderView::buildPacket(void *data, RenderViewPacket &outPacket, LinearAl
 bool UIRenderView::render(RenderViewPacket &outPacket, const unsigned long frameNumber, const unsigned long renderTargetIndex) {
     const unsigned int shaderId = shader->getId();
 
+    ShaderSystem& shaderSystem = *SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER);
+    RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
+    MaterialSystem& materialSystem = *SystemManager::getSystem<MaterialSystem>(SYSTEM_TYPE_MATERIAL);
+
     for (unsigned int i = 0; i < renderpassCount; i++) {
         Renderpass& renderpass = renderpasses[i];
-        if (!MasterRenderSystem::beginRenderpass(renderpass, renderpass.getRenderTarget(renderTargetIndex))) {
+        if (!renderSystem.beginRenderpass(renderpass, renderpass.getRenderTarget(renderTargetIndex))) {
             Logger::logError("Failed to begin ui render pass.");
             return false;
         }
-        if (!ShaderSystem::use(shaderId)) {
+        if (!shaderSystem.use(shaderId)) {
             Logger::logError("Failed to use material shader.");
             return false;
         }
-        if (!MaterialSystem::applyGlobal(shaderId, frameNumber, &outPacket.projectionMatrix, &outPacket.viewMatrix, nullptr, nullptr, 0)) {
+        if (!materialSystem.applyGlobal(shaderId, frameNumber, &outPacket.projectionMatrix, &outPacket.viewMatrix, nullptr, nullptr, 0)) {
             Logger::logError("Failed to apply globals for material shader.");
             return false;
         }
@@ -112,56 +116,56 @@ bool UIRenderView::render(RenderViewPacket &outPacket, const unsigned long frame
             if (outPacket.geometries[j].geometry->material) {
                 material = outPacket.geometries[j].geometry->material;
             } else {
-                material = &MaterialSystem::getDefaultMaterial();
+                material = &materialSystem.getDefaultMaterial();
             }
 
             const bool needsUpdate = material->frameNumber != frameNumber;
 
-            if (!MaterialSystem::applyInstance(*material, needsUpdate)) {
+            if (!materialSystem.applyInstance(*material, needsUpdate)) {
                 Logger::logWarn("Failed to apply material " + material->name + " to ui apply instance.");
                 continue;
             }
 
             material->frameNumber = frameNumber;
 
-            MaterialSystem::applyLocal(*material, &outPacket.geometries[j].model);
+            materialSystem.applyLocal(*material, &outPacket.geometries[j].model);
 
             //In this case, the default material has the default texture.
-            MasterRenderSystem::drawGeometry(outPacket.geometries[j]);
+            renderSystem.drawGeometry(outPacket.geometries[j]);
         }
 
         //Draw UI Text
         const UIPacketData& packetData = *static_cast<UIPacketData *>(outPacket.data);
         for (unsigned int j = 0; j < packetData.textCount; j++) {
             UIText& text = *packetData.texts[j];
-            ShaderSystem::bindInstance(text.getInstanceId());
+            shaderSystem.bindInstance(text.getInstanceId());
 
-            if (!ShaderSystem::setUniform(diffuseMapLocation, &text.getTextureAtlas())) {
+            if (!shaderSystem.setUniform(diffuseMapLocation, &text.getTextureAtlas())) {
                 Logger::logError("Failed to set uniform for bitmap font diffuse map.");
                 return false;
             }
 
             //Font color
             static Vector4f white{1, 1, 1, 1};
-            if (!ShaderSystem::setUniform(diffuseColorLocation, &white)) {
+            if (!shaderSystem.setUniform(diffuseColorLocation, &white)) {
                 Logger::logError("Failed to set uniform for bitmap font diffuse color.");
                 return false;
             }
 
             const bool needsUpdate = text.getFrameNumber() != frameNumber;
-            ShaderSystem::applyInstance(needsUpdate);
+            shaderSystem.applyInstance(needsUpdate);
             text.setFrameNumber(frameNumber);
 
             //Apply locals
             Mat4 model = TransformUtils::getWorldPos(text.getTransform());
-            if (!ShaderSystem::setUniform(modelLocation, &model)) {
+            if (!shaderSystem.setUniform(modelLocation, &model)) {
                 Logger::logError("Failed to set uniform for bitmap font model.");
             }
 
             text.draw();
         }
 
-        if (!MasterRenderSystem::endRenderpass(renderpass)) {
+        if (!renderSystem.endRenderpass(renderpass)) {
             Logger::logError("Failed to end ui render pass.");
             return false;
         }

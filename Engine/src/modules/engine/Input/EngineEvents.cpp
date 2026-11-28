@@ -9,19 +9,17 @@
 
 #include "src/modules/engine/Memory/DynamicArray.h"
 
-EngineEvents* EngineEvents::instance = nullptr;
-
-void EngineEvents::initialize() {
+bool EngineEvents::initializeSystem(ISystemConfig* config) {
     subscribers.initialize(MAX_EVENT);
     for (int i = 0; i < MAX_EVENT; i++) {
         subscribers.emplace();
         subscribers[i].initialize();
     }
 
-    instance = this;
+    return true;
 }
 
-void EngineEvents::shutdown() {
+void EngineEvents::shutdownSystem() {
     for (int i = 0; i < MAX_EVENT; i++) {
         subscribers[i].shutdown();
     }
@@ -29,23 +27,23 @@ void EngineEvents::shutdown() {
 }
 
 void EngineEvents::closeApplication() {
-    instance->callEvent(QUIT, EngineInputContext{});
+    callEvent(QUIT, EngineInputContext{});
 }
 
 void EngineEvents::resizeApplication(const EngineInputContext context) {
-    instance->callEvent(RESIZED, context);
+    callEvent(RESIZED, context);
 }
 
 void EngineEvents::subscribe(const EngineEventCode code, const std::function<void(EngineInputContext)>& function, const String& id, Keys key) {
     if (key == MAX_KEYS) {
-        instance->subscribers[code].emplace(id, function);
+        subscribers[code].emplace(id, function);
     } else {
-        instance->subscribers[code].emplace(id, function, key);
+        subscribers[code].emplace(id, function, key);
     }
 }
 
 void EngineEvents::unsubscribe(const EngineEventCode code, const String& id) {
-    DynamicArray<EngineEventCallback>& event = instance->subscribers[code];
+    DynamicArray<EngineEventCallback>& event = subscribers[code];
 
     unsigned long index = -1;
     for (unsigned long i = 0; i < event.getLength(); ++i) {
@@ -60,7 +58,7 @@ void EngineEvents::unsubscribe(const EngineEventCode code, const String& id) {
 }
 
 void EngineEvents::callEvent(const EngineEventCode code, const EngineInputContext context) {
-    for (const auto& event = instance->subscribers[code]; const EngineEventCallback& callback : event) {
+    for (const auto& event = subscribers[code]; const EngineEventCallback& callback : event) {
         if (callback.expectedKey == MAX_KEYS || callback.expectedKey == context.key) {
             callback.function(context);
         }

@@ -17,29 +17,28 @@
  */
 
 #define DEFAULT_CAMERA_NAME "default"
-#include "src/modules/engine/ECS/EntityComponentSystem.h"
 #include "src/modules/engine/ECS/Engine_Components/Camera.h"
 
-struct CameraSystemConfig {
+struct CameraSystemConfig : ISystemConfig {
     unsigned short maxCameraCount = 0;
 };
 
 /**
  * @brief Creates and destroys cameras.
  */
-class FOXFIRE_API CameraSystem {
+class FOXFIRE_API CameraSystem final : public ISystem{
 private:
-    static CameraSystem* instance;
-
     CameraSystemConfig config{};
     unsigned int defaultId = INVALID_ID_U32;
-    EntityComponentSystem* ecsRef = nullptr;
 
 public:
-    bool initialize(CameraSystemConfig systemConfig, EntityComponentSystem* ecs);
-    void shutdown();
+    explicit CameraSystem(const ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* newConfig) override;
+    void shutdownSystem() override {}
 
-    static unsigned int getDefaultCamera() {return instance->defaultId;}
+    [[nodiscard]] unsigned int getDefaultCamera() const {return defaultId;}
 
     /**
      * @brief Gets a camera from an entity or adds one if it doesn't have it. Also increments number of references to the camera.

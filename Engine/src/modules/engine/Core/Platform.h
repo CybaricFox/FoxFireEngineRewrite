@@ -16,10 +16,17 @@
 #include "../Input/InputSystem.h"
 #include "src/defines.h"
 
+struct PlatformConfig : ISystemConfig {
+    String applicationName{};
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+};
 /**
  * @brief Handles platform-specific operations.
  */
-class Platform {
+class Platform final : public ISystem{
 private:
     InputSystem* inputSystemRef = nullptr;
 
@@ -27,22 +34,12 @@ private:
     static IPlatformState* platformState;
 
 public:
-    Platform() = default;
-    ~Platform();
+    explicit Platform(const ULong size) : ISystem(size){}
 
-    /**
-     * @brief
-     * @param applicationName Name of the application.
-     * @param x Starting x pos of the screen.
-     * @param y Starting y pos of the screen.
-     * @param width Starting width of the screen.
-     * @param height Starting height of the screen.
-     * @param inputSystem reference to the input system
-     * @return True on success, False on failure.
-     */
-    bool initialize(const String &applicationName, int x, int y, int width, int height, InputSystem* inputSystem);
-    void setPlatform();
-    void shutdown();
+    bool initializeSystem(ISystemConfig* config) override;
+    static void setPlatform();
+    static void destroyPlatform() {delete platformState;}
+    void shutdownSystem() override;
 
     /**
      * @brief Prints a message to console.

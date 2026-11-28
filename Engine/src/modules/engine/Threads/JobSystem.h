@@ -23,6 +23,7 @@
  * @brief Max number of job results that can be stored at a given time.
  */
 #define MAX_JOB_RESULTS 512
+#define MAX_THREAD_COUNT 15
 
 enum JobType {
     GENERAL_JOB = 0x02, //Does not matter what thread this runs on.
@@ -80,7 +81,12 @@ struct JobResultEntry {
     IThreadParam* params = nullptr;
 };
 
-class JobSystem {
+struct JobSystemConfig : ISystemConfig{
+    unsigned char maxThreadCount = 0;
+    unsigned int typeMasks[15]{};
+};
+
+class JobSystem final : public ISystem {
 private:
     ThreadFunction startFunction{};
     ThreadFunction finishFunction{};
@@ -96,14 +102,16 @@ private:
     JobResultEntry pendingResults[MAX_JOB_RESULTS]{};
     Mutex resultMutex{};
     static JobSystem* instance;
-
     static unsigned int runThread(void* params);
     static void storeResult(ThreadFunction callback, IThreadParam *params);
     void processQueue(RingQueue<JobContext>& queue, Mutex& queueMutex);
 
 public:
-    bool initialize(unsigned char maxThreadCount, unsigned int typeMasks[]);
-    void shutdown();
+    explicit JobSystem(const ULong size)
+        : ISystem(size) {
+    }
+    bool initializeSystem(ISystemConfig* config) override;
+    void shutdownSystem() override;
 
     static JobSystem& getInstance() {return *instance;}
 
