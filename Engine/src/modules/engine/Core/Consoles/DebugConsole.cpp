@@ -56,7 +56,7 @@ void DebugConsole::scrollDown(const unsigned int modifiers) {
     lineOffset = FF_Math::max(lineOffset, 0);
 }
 
-void DebugConsole::onInputRelease(EngineInputContext context) {
+void DebugConsole::onInputRelease(EngineEventContext context) {
     //Do nothing for now
 }
 
@@ -122,7 +122,7 @@ bool DebugConsole::load() {
     }
     entry.setPosition({3, static_cast<float>(30 + (31 * lineDisplayCount)), 0});
 
-    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(KEY_RELEASED, [this](const EngineInputContext context) {onInputRelease(context);}, "DebugConsole.InputReleased");
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(KEY_RELEASED, [this](const EngineEventContext context) {onInputRelease(context);}, "DebugConsole.InputReleased");
 
     return true;
 }

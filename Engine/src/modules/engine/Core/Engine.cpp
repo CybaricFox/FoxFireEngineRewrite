@@ -27,8 +27,8 @@ void Engine::startup()
     resize(gameInstance.config.startingWidth, gameInstance.config.startingHeight);
 
     //Setup builtin engine events
-    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(QUIT, [this](const EngineInputContext context) {quit();}, "Static.quit");
-    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(RESIZED, [this](const EngineInputContext context) {resize(context.mouseX, context.mouseY);}, "Static.resize");
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(QUIT, [this](const EngineEventContext context) {quit();}, "Static.quit");
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(RESIZED, [this](const EngineEventContext context) {resize(context.mouseX, context.mouseY);}, "Static.resize");
     //Setup hover event here when ready
 
     bIsInitialized = true;

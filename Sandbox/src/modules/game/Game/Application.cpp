@@ -157,6 +157,21 @@ bool Application::configureRenderViews() {
     return true;
 }
 
+void Application::toggleVsync() const {
+    renderSystem->setFlag(RENDERER_CONFIG_FLAG_VSYNC, !renderSystem->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC));
+}
+
+void Application::onVsyncChanged(const String &name) const {
+    if (name == "vsync") {
+        toggleVsync();
+    }
+}
+
+void Application::vsyncCommand() const {
+    const int value = !renderSystem->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC);
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->executeCommand("set_int vsync " + toString(value));
+}
+
 Application::Application(const GameInstance& instance)
     :Engine(instance)
 {
@@ -180,6 +195,8 @@ void Application::startup() {
     ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance.state);
 
     state.debugConsole.load();
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(FF_VAR_CHANGED, [this](const EngineEventContext& context){onVsyncChanged(context.stringData);}, "Game.Vsync");
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("vsync", 0, [this](ConsoleCommandContext context){vsyncCommand();});
 
     //Register events
     swapTextureEvent.registerEvent();
@@ -374,7 +391,6 @@ void Application::startup() {
     basicKeymap->addBinding(KEY_ESCAPE, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{quit();}, "Game.Quit");
     basicKeymap->addBinding(KEY_1, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{swapTextureEvent.call();}, "Game.SwapTextures");
     basicKeymap->addBinding(KEY_2, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{loadModelsEvent.call();}, "Game.LoadModels");
-    basicKeymap->addBinding(KEY_3, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{renderSystem->setFlag(RENDERER_CONFIG_FLAG_VSYNC, !renderSystem->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC));}, "Game.Vsync");
     basicKeymap->addBinding(KEY_4, KEYMAP_BIND_PRESS, 0, nullptr, [&state]KeymapLambda{state.debugConsole.setVisibility(!state.debugConsole.isVisible());}, "Game.DebugVisibility");
 
     inputSystem->pushKeymap(basicKeymap);

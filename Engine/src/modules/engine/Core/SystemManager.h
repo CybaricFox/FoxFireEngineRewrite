@@ -56,12 +56,12 @@ bool SystemManager::registerSystem(const unsigned short type, ISystemConfig *con
     T* system = static_cast<T*>(allocater.allocate(sizeof(T)));
     std::construct_at(system, sizeof(T));
 
+    systems[type] = system;
+
     if (!system->initializeSystem(config)) {
         Logger::stdLog(SEVERE, "Failed to register system.");
         return false;
     }
-
-    systems[type] = system;
 
     return true;
 }

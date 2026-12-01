@@ -45,6 +45,8 @@ private:
     IConsole** consoles = nullptr;
     DynamicArray<ConsoleCommand> commands{};
 
+    void helpCommand();
+
 public:
     explicit MasterConsole(const ULong size)
         : ISystem(size) {

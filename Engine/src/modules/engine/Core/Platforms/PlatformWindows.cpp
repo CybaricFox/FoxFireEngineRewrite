@@ -32,7 +32,7 @@ LRESULT CALLBACK win32ProcessMessage(HWND hwnd, unsigned int msg, WPARAM wParam,
             GetClientRect(hwnd, &rect);
             const auto width = static_cast<short>(rect.right - rect.left);
             const auto height = static_cast<short>(rect.bottom - rect.top);
-            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->resizeApplication(EngineInputContext{width, height});
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->resizeApplication(EngineEventContext{width, height});
             break;
         }
         case WM_KEYDOWN:

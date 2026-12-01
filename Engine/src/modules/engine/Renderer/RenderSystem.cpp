@@ -7,6 +7,7 @@
 #include "RenderViewSystem.h"
 #include "../Library/Logger.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/MeshUtils.h"
+#include "src/modules/engine/Library/FoxfireVar.h"
 #include "src/modules/engine/Resources/EngineRendererTypes.h"
 
 Texture RenderSystem::createBlankTexture() {
@@ -195,6 +196,7 @@ bool RenderSystem::initializeSystem(ISystemConfig *config) {
     RendererBackendConfig backendConfig{};
     backendConfig.appName = renderConfig.appName;
     backendConfig.flags = RENDERER_CONFIG_FLAG_VSYNC | RENDERER_CONFIG_FLAG_POWER_SAVING;
+    SystemManager::getSystem<FoxfireVar>(SYSTEM_TYPE_VARS)->createInt("vsync", (backendConfig.flags & RENDERER_CONFIG_FLAG_VSYNC) != 0 ? 1 : 0);
 
     if (!backend->initialize(*SystemManager::getSystem<Platform>(SYSTEM_TYPE_PLATFORM), backendConfig, renderTargetCount)) {
         Logger::logFatal("Renderer Backend failed to initialize!");

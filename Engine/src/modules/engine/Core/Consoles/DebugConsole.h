@@ -46,7 +46,7 @@ private:
     DynamicArray<CommandHistoryEntry> commandHistory{};
     int historyOffset = -1;
 
-    void onInputRelease(EngineInputContext context);
+    void onInputRelease(EngineEventContext context);
 
 protected:
     bool execute() override;

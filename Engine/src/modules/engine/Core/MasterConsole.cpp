@@ -6,11 +6,24 @@
 
 #include <cassert>
 
+#include "SystemManager.h"
+#include "src/modules/engine/Library/FoxfireVar.h"
 #include "src/modules/engine/Library/StringUtils.h"
+
+void MasterConsole::helpCommand() {
+    writeLine(INFO, "ESC to close.");
+    writeLine(INFO, "Arrow up and down to scroll. Hold shift to scroll history instead.");
+    for (unsigned int i = 0; i < commands.getLength(); i++) {
+        writeLine(INFO, commands[i].name);
+    }
+}
 
 bool MasterConsole::initializeSystem(ISystemConfig *config) {
     consoles = static_cast<IConsole **>(FF_Memory::ff_allocate_raw(sizeof(IConsole*) * MAX_CONSOLE_COUNT, ARRAY));
     commands.initialize(0);
+
+    registerCommand("help", 0, [this](const ConsoleCommandContext context){helpCommand();});
+    SystemManager::getSystem<FoxfireVar>(SYSTEM_TYPE_VARS)->registerCommands();
 
     return true;
 }

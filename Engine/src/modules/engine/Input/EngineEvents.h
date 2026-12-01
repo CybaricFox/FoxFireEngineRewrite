@@ -32,6 +32,7 @@ enum EngineEventCode {
     RESIZED,
     MOUSE_HOVER,
     REFRESH_RENDER_TARGETS,
+    FF_VAR_CHANGED,
     MAX_EVENT
 };
 
@@ -181,7 +182,8 @@ enum Keys {
 /**
  * @brief Context used to pass callback data from this to the input system.
  */
-struct FOXFIRE_API EngineInputContext {
+struct FOXFIRE_API EngineEventContext {
+    //For input events
     /** @brief Mouse x position */
     short mouseX;
     /** @brief Mouse y position */
@@ -190,6 +192,10 @@ struct FOXFIRE_API EngineInputContext {
     char mouseZ;
     /** @brief Key Pressed/Released */
     unsigned short key;
+
+    //Custom data
+    int intData;
+    String stringData;
 };
 
 /**
@@ -199,7 +205,7 @@ struct EngineEventCallback {
     /** @brief Unique Id of this listener */
     String id;
     /** @brief Function to call */
-    std::function<void(EngineInputContext)> function;
+    std::function<void(EngineEventContext)> function;
     /** @brief Required key press */
     Keys expectedKey = MAX_KEYS;
 };
@@ -227,7 +233,7 @@ public:
      * @brief Resizes the application
      * @param context Contains input data
      */
-    void resizeApplication(EngineInputContext context);
+    void resizeApplication(const EngineEventContext &context);
     void callRenderTargetRefresh() {callEvent(REFRESH_RENDER_TARGETS, {});}
     void callMouseHover(const short id) {callEvent(MOUSE_HOVER, {id});}
 
@@ -238,7 +244,7 @@ public:
      * @param id Id of the listener
      * @param key The key to listen for (If Applicable)
      */
-    void subscribe(EngineEventCode code, const std::function<void(EngineInputContext)>& function, const String& id, Keys key = MAX_KEYS);
+    void subscribe(EngineEventCode code, const std::function<void(EngineEventContext)>& function, const String& id, Keys key = MAX_KEYS);
 
     /**
      * @brief Removes a listener from an event code.
@@ -252,7 +258,7 @@ public:
      * @param code The event code to call.
      * @param context Input context to pass to the function.
      */
-    void callEvent(EngineEventCode code, EngineInputContext context);
+    void callEvent(EngineEventCode code, const EngineEventContext &context);
 };
 
 

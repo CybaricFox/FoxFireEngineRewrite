@@ -5,7 +5,6 @@
 #pragma once
 #include "ReusableArray.h"
 #include "String.h"
-#include "src/modules/engine/Core/IConsole.h"
 #include "src/modules/engine/Core/MasterConsole.h"
 
 /**
@@ -36,10 +35,8 @@ private:
     bool setInt(const String &name, int outValue);
     void setInt(ConsoleCommandContext context);
 
-    bool createInt(const String &name, int value);
     void createInt(ConsoleCommandContext context);
     void printInt(ConsoleCommandContext context);
-    void registerCommands();
     void printAll();
 
 public:
@@ -48,4 +45,7 @@ public:
     }
     bool initializeSystem(ISystemConfig* config) override;
     void shutdownSystem() override;
+
+    bool createInt(const String &name, int value);
+    void registerCommands();
 };

@@ -89,6 +89,12 @@ bool SystemManager::registerEngineSystemsPreBoot(const GameInstance& gameInstanc
         Logger::logFatal("Failed to register resource system!");
         return false;
     }
+
+    if (!registerSystem<FoxfireVar>(SYSTEM_TYPE_VARS, nullptr)) {
+        Logger::logFatal("Failed to register foxfire vars!");
+        return false;
+    }
+
     RenderSystemConfig renderConfig{};
     renderConfig.appName = gameInstance.config.appName;
     renderConfig.majorVersion = gameInstance.config.gameVersionMajor;
@@ -111,10 +117,6 @@ bool SystemManager::registerEngineSystemsPreBoot(const GameInstance& gameInstanc
 
     if (!registerSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE, nullptr)) {
         Logger::logFatal("Failed to register master console!");
-        return false;
-    }
-    if (!registerSystem<FoxfireVar>(SYSTEM_TYPE_VARS, nullptr)) {
-        Logger::logFatal("Failed to register foxfire vars!");
         return false;
     }
 

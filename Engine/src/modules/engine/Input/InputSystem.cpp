@@ -128,7 +128,7 @@ void InputSystem::processKey(const Keys key, const bool bIsPressed) {
     }
 
     //Now fire basic input events
-    EngineInputContext context{};
+    EngineEventContext context{};
     context.key = key;
     engineEvents->callEvent(bIsPressed ? KEY_PRESSED : KEY_RELEASED, context);
 }
@@ -138,7 +138,7 @@ void InputSystem::processButton(const Buttons button, const bool bIsPressed) {
     if (mouseButtons[button] == bIsPressed) return;
 
     mouseButtons[button] = bIsPressed;
-    EngineInputContext context{};
+    EngineEventContext context{};
     context.key = button;
     engineEvents->callEvent(bIsPressed ? BUTTON_PRESSED : BUTTON_RELEASED, context);
 }
@@ -148,14 +148,14 @@ void InputSystem::processMouseMove(const short x, const short y) {
 
     mouseX = x;
     mouseY = y;
-    EngineInputContext context{};
+    EngineEventContext context{};
     context.mouseX = x;
     context.mouseY = y;
     engineEvents->callEvent(MOUSE_MOVED, context);
 }
 
 void InputSystem::processMouseScroll(const char z) const {
-    EngineInputContext context{};
+    EngineEventContext context{};
     context.mouseZ = z;
     engineEvents->callEvent(MOUSE_WHEEL, context);
 }

@@ -6,11 +6,11 @@
 
 #include "StringUtils.h"
 #include "src/modules/engine/Core/SystemManager.h"
+#include "src/modules/engine/Input/EngineEvents.h"
 
 bool FoxfireVar::initializeSystem(ISystemConfig *config) {
     ints.initialize(200);
 
-    registerCommands();
     return true;
 }
 
@@ -46,6 +46,10 @@ bool FoxfireVar::setInt(const String &name, const int outValue) {
 
         if (entry->name.equalsIgnoreCase(name)) {
             entry->value = outValue;
+            EngineEventContext context{};
+            context.intData = outValue;
+            context.stringData = name;
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(FF_VAR_CHANGED, context);
             return true;
         }
     }

@@ -27,14 +27,14 @@ void EngineEvents::shutdownSystem() {
 }
 
 void EngineEvents::closeApplication() {
-    callEvent(QUIT, EngineInputContext{});
+    callEvent(QUIT, EngineEventContext{});
 }
 
-void EngineEvents::resizeApplication(const EngineInputContext context) {
+void EngineEvents::resizeApplication(const EngineEventContext &context) {
     callEvent(RESIZED, context);
 }
 
-void EngineEvents::subscribe(const EngineEventCode code, const std::function<void(EngineInputContext)>& function, const String& id, Keys key) {
+void EngineEvents::subscribe(const EngineEventCode code, const std::function<void(EngineEventContext)>& function, const String& id, Keys key) {
     if (key == MAX_KEYS) {
         subscribers[code].emplace(id, function);
     } else {
@@ -57,7 +57,7 @@ void EngineEvents::unsubscribe(const EngineEventCode code, const String& id) {
     }
 }
 
-void EngineEvents::callEvent(const EngineEventCode code, const EngineInputContext context) {
+void EngineEvents::callEvent(const EngineEventCode code, const EngineEventContext &context) {
     for (const auto& event = subscribers[code]; const EngineEventCallback& callback : event) {
         if (callback.expectedKey == MAX_KEYS || callback.expectedKey == context.key) {
             callback.function(context);

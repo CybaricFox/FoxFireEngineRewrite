@@ -15,7 +15,7 @@
 #include "src/modules/engine/Renderer/ShaderSystem.h"
 #include "src/modules/engine/Resources/ResourceSystem.h"
 
-void PickRenderView::onMouseMoved(const EngineInputContext context) {
+void PickRenderView::onMouseMoved(const EngineEventContext context) {
     mouseX = context.mouseX;
     mouseY = context.mouseY;
 }
@@ -115,7 +115,7 @@ bool PickRenderView::initialize(const unsigned long newSize) {
     worldShaderData.view = MatrixUtils::matrixIdentity();
 
     //Register Events
-    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(MOUSE_MOVED, [this](const EngineInputContext context){onMouseMoved(context);}, "Pick_Render_View");
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(MOUSE_MOVED, [this](const EngineEventContext context){onMouseMoved(context);}, "Pick_Render_View");
 
     return IRenderView::initialize(newSize);
 }

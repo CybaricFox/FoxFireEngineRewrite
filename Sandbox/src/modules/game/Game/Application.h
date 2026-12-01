@@ -37,6 +37,9 @@ private:
 
     void loadModels();
     bool configureRenderViews();
+    void toggleVsync() const;
+    void onVsyncChanged(const String &name) const;
+    void vsyncCommand() const;
 public:
     explicit Application(const GameInstance& instance);
     ~Application() override;

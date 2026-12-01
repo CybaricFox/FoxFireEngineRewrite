@@ -403,7 +403,7 @@ bool PlatformLinux::processMessages() {
                 const auto *configureEvent = reinterpret_cast<xcb_configure_notify_event_t *>(event);
                 const unsigned short x = configureEvent->width;
                 const unsigned short y = configureEvent->height;
-                EngineEvents::resizeApplication(EngineInputContext{static_cast<short>(x), static_cast<short>(y)});
+                EngineEvents::resizeApplication(EngineEventContext{static_cast<short>(x), static_cast<short>(y)});
                 break;
             }
             case XCB_CLIENT_MESSAGE: {

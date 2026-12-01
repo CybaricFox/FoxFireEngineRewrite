@@ -81,7 +81,7 @@ bool RenderViewSystem::createRenderView(RenderViewConfig &config) {
     }
 
     //Register Events
-    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(REFRESH_RENDER_TARGETS, [this, view](EngineInputContext) {regenerateRenderTargets(*view);}, "Render_View_System_Refresh_" + view->getName());
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(REFRESH_RENDER_TARGETS, [this, view](EngineEventContext) {regenerateRenderTargets(*view);}, "Render_View_System_Refresh_" + view->getName());
 
     return true;
 }

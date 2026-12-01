@@ -44,7 +44,7 @@ private:
     short mouseX = 0;
     short mouseY = 0;
 
-    void onMouseMoved(EngineInputContext context);
+    void onMouseMoved(EngineEventContext context);
     void acquireShaderInstances();
     void releaseShaderInstances();
 
