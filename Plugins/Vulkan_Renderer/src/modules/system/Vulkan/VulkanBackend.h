@@ -1,16 +1,30 @@
+//
+// Created by cmorg on 12/5/2026.
+//
+
+#pragma once
+#include <sstream>
+#include <vulkan/vulkan_core.h>
+
+#include "VulkanBuffer.h"
+#include "VulkanContext.h"
+#include "VulkanDevice.h"
+#include "VulkanSwapchain.h"
+#include "VulkanTypes.h"
+#include "src/modules/engine/Renderer/IRendererBackend.h"
+
 /**
-*   @file VulkanBackend.h
- *  @layer Engine
- *  @module Renderer
+ *  @file VulkanBackend.h
+ *  @layer System
+ *  @module Vulkan
+ *  @plugin Vulkan_Renderer
  *  @author CybaricFox
  *  @brief
  *  @version 1.0
- *  @date 08-05-2026
+ *  @date 12/5/2026
  *
  *  @copyright (c) 2026
  */
-
-#pragma once
 
 //Traces allocations
 //#ifndef VULKAN_ALLOCATOR_TRACE
@@ -19,24 +33,20 @@
 
 //Enable or disable the use of a custom allocator in Vulkan
 #ifndef VULKAN_USE_CUSTOM_ALLOCATOR
-    #define VULKAN_USE_CUSTOM_ALLOCATOR 1
+#define VULKAN_USE_CUSTOM_ALLOCATOR 1
 #endif
 
-#include "VulkanBackendShader.h"
-#include "../IRendererBackend.h"
-
-#include "VulkanContext.h"
-#include "VulkanUtils.h"
-#include "src/modules/engine/Core/GameInstance.h"
-#include <sstream>
-
 class VulkanBackend final : public IRendererBackend{
+    //Semaphore syncs between gpu threads
+    //Fence syncs between gpu and application
+
 private:
     int majorVersion = 0;
     int minorVersion = 0;
     int patchVersion = 0;
-
-    bool hasFlag(const VulkanBuffer& buffer, VkMemoryPropertyFlagBits flag);
+    VulkanContext vulkanContext{};
+    VulkanDevice vulkanDevice{};
+    VulkanSwapchain vulkanSwapchain{};
 
     static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
         VkDebugUtilsMessageSeverityFlagBitsEXT messageSeverity,
@@ -44,20 +54,18 @@ private:
         const VkDebugUtilsMessengerCallbackDataEXT* callbackData,
         void* userData);
 
-    bool createSurface(const Platform& platform);
+    bool hasFlag(const VulkanBuffer& buffer, VkMemoryPropertyFlagBits flag);
     bool recreateSwapchain();
-    //Semaphore syncs between gpu threads
-    //Fence syncs between gpu and application
     bool swapchainAcquireNextImageIndex(unsigned long timeout, VkSemaphore semaphore, VkFence fence, unsigned int& outImageIndex);
     void presentSwapchain();
     void allocateCommandBuffers();
-    bool createModule(const VulkanShaderStageConfig &config, VulkanShaderStage &stage) const;
+    bool createModule(const VulkanShaderStageConfig &config, VulkanShaderStage &stage);
     VkSamplerAddressMode convertTextureRepeatToVulkan(const String &axis, TextureRepeat repeat);
     VkFilter convertTextureFilterToVulkan(const String &op, TextureFilter filter);
     VkFormat convertChannelCountToFormat(unsigned char channelCount, VkFormat defaultFormat);
     bool copyBufferRange(VkBuffer source, ULong sourceOffset, VkBuffer dest, ULong destOffset, ULong size);
 
-#if VULKAN_USE_CUSTOM_ALLOCATOR == 1
+    #if VULKAN_USE_CUSTOM_ALLOCATOR == 1
     /**
      * @brief Allocation used by vulkan if enabled.
      * @link https://www.khronos.org/registry/vulkan/specs/1.3-extensions/man/html/PFN_vkAllocationFunction.html
@@ -195,30 +203,46 @@ private:
 #endif
 
 public:
-    VulkanBackend() = default;
+    VulkanBackend() {setSize(sizeof(VulkanBackend));}
     ~VulkanBackend() override;
-
-    static VulkanContext vulkanContext;
-
     bool initialize(Platform &platform, const RendererBackendConfig &config, unsigned char &outRenderTargetCount) override;
 
     Texture* getWindowAttachment(unsigned char index) override;
     Texture* getDepthAttachment(unsigned char index) override;
     unsigned char getWindowAttachmentIndex() override;
-    bool isMultithreaded() override {return vulkanContext.isMultithreaded();}
+    bool isMultithreaded() override {return vulkanContext.bIsMultithreaded;}
+    unsigned char getWindowAttachmentCount() override;
+    [[nodiscard]] bool hasFlag(RendererConfigFlags flag) const override;
 
     void setVersion(int majorV, int minorV, int patchV);
+    void setViewport(Vector4f rectangle) override;
+    void setScissor(Vector4f rectangle) override;
+    void setFlag(RendererConfigFlags flag, bool value) override;
 
     void resize(unsigned short width, unsigned short height) override;
+    void resetViewport() override;
+    void resetScissor() override;
+
     bool beginFrame(float deltaTime) override;
     bool endFrame(float deltaTime) override;
-    void drawGeometry(const GeometryRenderData &data) override;
+
     void createTexture(const unsigned char *pixels, Texture &texture) override;
     void destroyTexture(Texture &texture) override;
+    bool acquireTextureMapResources(TextureMap &textureMap) override;
+    void releaseTextureMapResources(TextureMap &textureMap) override;
+    void createWritableTexture(Texture& texture) override;
+    void resizeTexture(Texture& texture, unsigned int width, unsigned int height) override;
+    void writeTextureData(Texture& texture, unsigned int offset, unsigned int size, const unsigned char* pixels) override;
+    void readTextureData(Texture &texture, unsigned offset, unsigned size, void **outMemory) override;
+    void readPixel(Texture &texture, unsigned int x, unsigned int y, unsigned char **outData) override;
+
     bool createGeometry(Geometry &geometry, unsigned int vertexSize, unsigned int vertexCount, Vertex* vertices, unsigned int indexSize, unsigned int indexCount, void *indices) override;
     void destroyGeometry(Geometry &geometry) override;
+    void drawGeometry(const GeometryRenderData &data) override;
+
     bool beginRenderpass(Renderpass& renderpass, RenderTarget& target) override;
     bool endRenderpass(Renderpass& renderpass) override;
+
     bool createShader(Shader &shader, ShaderConfig &config, Renderpass &renderpass, unsigned char stageCount, DynamicArray<String> &stageFileNames, DynamicArray<ShaderStage> &stages) override;
     bool initializeShader(Shader &shader) override;
     void destroyShader(Shader &shader) override;
@@ -230,14 +254,10 @@ public:
     bool applyShaderInstance(Shader &shader, bool update) override;
     bool acquireInstanceResources(const Shader &shader, unsigned int &outInstanceId, TextureMap **maps) override;
     bool releaseInstanceResources(const Shader &shader, unsigned int instanceId) override;
-    bool acquireTextureMapResources(TextureMap &textureMap) override;
-    void releaseTextureMapResources(TextureMap &textureMap) override;
-    void createWritableTexture(Texture& texture) override;
-    void resizeTexture(Texture& texture, unsigned int width, unsigned int height) override;
-    void writeTextureData(Texture& texture, unsigned int offset, unsigned int size, const unsigned char* pixels) override;
 
     void createRenderTarget(unsigned char attachmentCount, RenderTargetAttachment *attachments, Renderpass &renderpass, unsigned width, unsigned height, RenderTarget &outTarget) override;
     void destroyRenderTarget(RenderTarget &target, bool freeMemory) override;
+
     bool createRenderpass(RenderpassConfig &config, Renderpass &outRenderpass) override;
     void destroyRenderpass(Renderpass &renderpass) override;
 
@@ -253,22 +273,4 @@ public:
     bool loadBufferRange(RenderBuffer &buffer, ULong offset, ULong size, const void *data) override;
     bool copyBufferRange(RenderBuffer &source, ULong sourceOffset, RenderBuffer &destination, ULong destOffset, ULong size) override;
     bool drawBuffer(RenderBuffer &buffer, ULong offset, unsigned elementCount, bool bindOnly) override;
-
-    unsigned char getWindowAttachmentCount() override;
-
-    void setViewport(Vector4f rectangle) override;
-
-    void resetViewport() override;
-
-    void setScissor(Vector4f rectangle) override;
-
-    void resetScissor() override;
-
-    void readTextureData(Texture &texture, unsigned offset, unsigned size, void **outMemory) override;
-
-    void readPixel(Texture &texture, unsigned int x, unsigned int y, unsigned char **outData) override;
-
-    bool hasFlag(RendererConfigFlags flag) const override;
-
-    void setFlag(RendererConfigFlags flag, bool value) override;
 };

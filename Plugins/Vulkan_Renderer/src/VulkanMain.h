@@ -7,7 +7,7 @@
 
 /**
  *  @file VulkanMain.h
- *  @layer Engine
+ *  @layer System
  *  @module Main
  *  @plugin Vulkan_Renderer
  *  @author CybaricFox
@@ -20,5 +20,6 @@
 
 class VulkanMain final : public IPlugin {
 public:
+    VulkanMain();
     void load() override;
 };

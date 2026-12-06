@@ -332,3 +332,21 @@ void TextureSystem::wrapTexture(const String &name, const unsigned int width, co
     texture->data = data;
     texture->type = TEXTURE_2D;
 }
+
+bool TextureSystem::resizeTexture(Texture &texture, const unsigned int width, const unsigned int height, const bool regenerateData) {
+    if (!(texture.flags & TEXTURE_BIT_WRITABLE)) {
+        Logger::logWarn("Texture resize should only be called for writable textures.");
+        return false;
+    }
+
+    texture.width = width;
+    texture.height = height;
+
+    if (!(texture.flags & TEXTURE_BIT_WRAPPED) && regenerateData) {
+        SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->resizeTexture(texture, width, height);
+        return false;
+    }
+
+    texture.generation++;
+    return true;
+}

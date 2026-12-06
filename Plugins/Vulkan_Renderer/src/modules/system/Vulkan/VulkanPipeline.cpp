@@ -5,6 +5,7 @@
 #include "VulkanPipeline.h"
 
 #include "VulkanUtils.h"
+#include "src/modules/engine/Resources/EngineShaderTypes.h"
 
 void VulkanPipeline::destroyPipeline(VulkanDevice& device, const VkAllocationCallbacks* allocator) {
     if (handle) {

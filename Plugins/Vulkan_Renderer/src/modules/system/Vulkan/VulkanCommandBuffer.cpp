@@ -4,6 +4,7 @@
 
 #include "VulkanCommandBuffer.h"
 
+#include "VulkanBuffer.h"
 #include "VulkanUtils.h"
 
 VulkanCommandBuffer VulkanCommandBuffer::allocateAndBeginSingleUseCommandBuffer(VulkanDevice &device) {
@@ -20,9 +21,9 @@ void VulkanCommandBuffer::allocateCommandBuffer(const bool bIsPrimary, VulkanDev
     allocateInfo.commandBufferCount = 1;
     allocateInfo.pNext = nullptr;
 
-    state = NOT_ALLOCATED;
+    state = BUFFER_NOT_ALLOCATED;
     VulkanUtils::vulkanCheck(vkAllocateCommandBuffers(device.getLogicalDevice(), &allocateInfo, &handle));
-    state = READY;
+    state = BUFFER_READY;
 }
 
 void VulkanCommandBuffer::beginCommandBuffer(const bool bIsSingleUse, const bool bIsRenderpassContinue, const bool bIsConcurrent) {
@@ -40,26 +41,26 @@ void VulkanCommandBuffer::beginCommandBuffer(const bool bIsSingleUse, const bool
     }
 
     VulkanUtils::vulkanCheck(vkBeginCommandBuffer(handle, &beginInfo));
-    state = RECORDING;
+    state = BUFFER_RECORDING;
 }
 
 void VulkanCommandBuffer::freeCommandBuffer(VulkanDevice& device) {
     vkFreeCommandBuffers(device.getLogicalDevice(), device.getCommandPool(), 1, &handle);
     handle = nullptr;
-    state = NOT_ALLOCATED;
+    state = BUFFER_NOT_ALLOCATED;
 }
 
 void VulkanCommandBuffer::endCommandBuffer() {
     VulkanUtils::vulkanCheck(vkEndCommandBuffer(handle));
-    state = RECORDING_ENDED;
+    state = BUFFER_RECORDING_ENDED;
 }
 
 void VulkanCommandBuffer::updateSubmittedCommandBuffer() {
-    state = SUBMITTED;
+    state = BUFFER_SUBMITTED;
 }
 
 void VulkanCommandBuffer::resetCommandBuffer() {
-    state = READY;
+    state = BUFFER_READY;
 }
 
 void VulkanCommandBuffer::endSingleUseCommandBuffer(VkQueue queue, VulkanDevice& device) {

@@ -6,18 +6,17 @@
 
 #include <algorithm>
 
-#include "VulkanBackend.h"
 #include "VulkanImage.h"
 #include "VulkanUtils.h"
-#include "src/modules/engine/Library/Logger.h"
-#include "src/modules/engine/Renderer/TextureUtils.h"
-#include "src/modules/engine/Resources/EngineRendererTypes.h"
+#include "src/modules/engine/Core/SystemManager.h"
+#include "src/modules/engine/Memory/FF_Memory.h"
+#include "src/modules/engine/Renderer/TextureSystem.h"
 
 void VulkanSwapchain::setFlag(const RendererConfigFlags flag, const bool value) {
     value ? flags |= flag : flags &= ~flag;
 }
 
-bool VulkanSwapchain::createSwapchain(const unsigned int frameBufferWidth, const unsigned int frameBufferHeight, VulkanDevice& device, const VkSurfaceKHR& surface, unsigned int& currentFrame, IRendererBackend* backendRef, VkAllocationCallbacks* allocator, unsigned int newFlags) {
+bool VulkanSwapchain::createSwapchain(const unsigned int frameBufferWidth, const unsigned int frameBufferHeight, VulkanDevice& device, const VkSurfaceKHR& surface, unsigned int& currentFrame, VkAllocationCallbacks* allocator, unsigned int newFlags) {
     VkExtent2D swapchainExtent{frameBufferWidth, frameBufferHeight};
 
     bool found = false;
@@ -123,7 +122,7 @@ bool VulkanSwapchain::createSwapchain(const unsigned int frameBufferWidth, const
         }
     } else {
         for (unsigned int i = 0; i < imageCount; i++) {
-            TextureUtils::resizeTexture(textures[i], swapchainExtent.width, swapchainExtent.height, false, backendRef);
+            SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->resizeTexture(textures[i], swapchainExtent.width, swapchainExtent.height, false);
         }
     }
 

@@ -4,6 +4,7 @@
 
 #include "VulkanUtils.h"
 
+#include "src/modules/engine/Core/Platform.h"
 #include "src/modules/engine/Library/Logger.h"
 
 String VulkanUtils::getResultAsString(VkResult result, const bool bGetExtended) {
@@ -165,7 +166,7 @@ bool VulkanUtils::createShaderModule(VulkanContext &context, const String &name,
     shaderStages[stageIndex].createInfo.codeSize = binaryResource.dataSize;
     shaderStages[stageIndex].createInfo.pCode = static_cast<unsigned int *>(binaryResource.data);
 
-    vulkanCheck(vkCreateShaderModule(context.getDevice().getLogicalDevice(), &shaderStages[stageIndex].createInfo, context.getAllocator(), &shaderStages[stageIndex].handle));
+    vulkanCheck(vkCreateShaderModule(context.device->getLogicalDevice(), &shaderStages[stageIndex].createInfo, context.allocator, &shaderStages[stageIndex].handle));
     resources.unload(binaryResource);
 
     shaderStages[stageIndex].shaderStageCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
@@ -175,3 +176,21 @@ bool VulkanUtils::createShaderModule(VulkanContext &context, const String &name,
 
     return true;
 }
+
+#if FOXFIRE_PLATFORM_WINDOWS == 1
+#include "src/modules/engine/Core/Platforms/PlatformWindows.h"
+#include <vulkan/vulkan_win32.h>
+    bool VulkanUtils::createSurface(VulkanContext& context) {
+        PlatformWindows& platform = *reinterpret_cast<PlatformWindows *>(&SystemManager::getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->getPlatformState());
+        VkWin32SurfaceCreateInfoKHR createInfo = {VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
+        createInfo.hinstance = platform.getInstance();
+        createInfo.hwnd = platform.getWindowHandle();
+
+        if (const VkResult result = vkCreateWin32SurfaceKHR(context.instance, &createInfo, context.allocator, &context.surface); result != VK_SUCCESS) {
+            Logger::logFatal("Failed to create Vulkan surface for windows.");
+            return false;
+        }
+
+        return true;
+    }
+#endif

@@ -15,6 +15,7 @@
 #include "IPlatformState.h"
 #include "../Input/InputSystem.h"
 #include "src/defines.h"
+#include "foxfire_export.h"
 
 struct PlatformConfig : ISystemConfig {
     String applicationName{};
@@ -26,7 +27,7 @@ struct PlatformConfig : ISystemConfig {
 /**
  * @brief Handles platform-specific operations.
  */
-class Platform final : public ISystem{
+class FOXFIRE_API Platform final : public ISystem{
 private:
     InputSystem* inputSystemRef = nullptr;
 
@@ -90,17 +91,14 @@ public:
      */
     void processInputs() const;
 
+    bool loadLibrary(const String &name, PluginLibrary& outLibrary);
+    bool unloadLibrary(PluginLibrary& library);
+
     /**
      * @brief Pauses the application
      * @param ms Time to stay paused
      */
     static void ff_sleep(unsigned long ms);
-
-    /**
-     * @brief Creates render surface from os.
-     * @return False on failure.
-     */
-    [[nodiscard]] bool createSurface() const;
 
     /**
      * @brief Asks the OS to allocate memory. Avoid calling this. Use FF_Memory instead.
@@ -132,5 +130,4 @@ public:
     static bool createThread(const ThreadFunction threadFunction, void* params, const bool autoDetach, Thread& outThread) {return platformState->createThread(threadFunction, params, autoDetach, outThread);}
     static void destroyThread(Thread& thread) {platformState->destroyThread(thread);}
     static void pauseThread(Thread& thread, const ULong ms) {platformState->pauseThread(thread, ms);}
-
 };

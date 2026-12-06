@@ -169,7 +169,7 @@ void Engine::initialize() {
     //Initialize UUID seed
     UUIDUtils::setSeed(101);
 
-    if (!systemManager.registerEngineSystemsPreBoot(gameInstance)) {
+    if (!systemManager.registerEngineSystemsPreBoot(gameInstance, plugins)) {
         Logger::logFatal("Failed to register systems pre-boot.");
         return;
     }
@@ -182,7 +182,7 @@ void Engine::initialize() {
     //Setup configs
     engine->boot();
 
-    if (!systemManager.registerEngineSystemsPostBoot(gameInstance)) {
+    if (!systemManager.registerEngineSystemsPostBoot(gameInstance, plugins)) {
         Logger::logFatal("Failed to register systems post-boot.");
         return;
     }
@@ -199,7 +199,7 @@ Engine::~Engine() {
     FF_Memory::ff_free_recursive<BitmapFontConfig>(gameInstance.config.fontConfig.bitmapFontConfigs, ARRAY, gameInstance.config.fontConfig.defaultBitmapFontCount);
     FF_Memory::ff_free_recursive<SystemFontConfig>(gameInstance.config.fontConfig.systemFontConfigs, ARRAY, gameInstance.config.fontConfig.defaultSystemFontCount);
 
-    systemManager.shutdown(gameInstance);
+    systemManager.shutdown(gameInstance, plugins);
 
     //cleanup logger after memory shutdown so memory errors output to log file.
     Logger::cleanup();

@@ -9,6 +9,8 @@
 #include "VulkanTypes.h"
 #include "src/defines.h"
 #include "src/modules/engine/Renderer/IBackendShader.h"
+#include "src/modules/engine/Resources/EngineShaderTypes.h"
+#include "src/modules/engine/Resources/EngineTypes.h"
 
 /**
  *  @file VulkanBackendShader.h
@@ -129,7 +131,7 @@ public:
      */
     [[nodiscard]] unsigned char getLocalUniformCount() const {return localUniformCount;}
 
-    VulkanRenderpass& getRenderpass() const {return *renderpass;}
+    [[nodiscard]] VulkanRenderpass& getRenderpass() const {return *renderpass;}
 
     /**
      * @brief Set the renderpass this shader will use.

@@ -11,7 +11,6 @@
  */
 
 #pragma once
-#include "../../Library/Math/FF_Math.h"
 
 #define VULKAN_SHADER_MAX_BINDINGS 2
 #define VULKAN_SHADER_MAX_PUSH_CONSTANTS 32
@@ -19,6 +18,8 @@
 #define VULKAN_SHADER_MAX_ATTRIBUTES 16
 #define VULKAN_SHADER_MAX_GLOBAL_TEXTURES 31
 #define VULKAN_SHADER_MAX_INSTANCE_TEXTURES 31
+#include "src/modules/engine/Library/Math/Matrix.h"
+#include "src/modules/engine/Library/Math/Vectors.h"
 
 /**
  * @brief 256 bytes. Used for camera projection and view.

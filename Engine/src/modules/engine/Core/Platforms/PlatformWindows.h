@@ -10,11 +10,6 @@
 #include "windows.h"
 #include "windowsx.h"
 
-//REMOVE VULKAN FROM THIS EVENTUALLY!
-#include "../../Renderer/Vulkan/VulkanBackend.h"
-#include "vulkan/vulkan.h"
-#include "vulkan/vulkan_win32.h"
-
 /**
  *  @file PlatformWindows.h
  *  @layer Engine
@@ -31,7 +26,6 @@ class PlatformWindows final : public IPlatformState{
 private:
     HINSTANCE instance{};
     HWND hwnd{};
-    VkSurfaceKHR surface{};
     double clockFrequency = 0;
     LARGE_INTEGER startTime{};
 
@@ -42,13 +36,16 @@ public:
 
     PlatformWindows();
 
+    HWND& getWindowHandle() {return hwnd;}
+    HINSTANCE& getInstance() {return instance;}
+
+
     bool initialize(const String &applicationName, int x, int y, int width, int height) override;
     void addKeyInput(Buttons button, Keys key, bool isPressed);
     void addMouseInput(int x, int y, int z);
 
     void printConsoleMessage(const char* message, unsigned char color) override;
     void printConsoleError(const char* message, unsigned char color) override;
-    bool createSurface() override;
     double getAbsoluteTime() override;
     void shutdown() override;
     bool processMessages() override;
@@ -71,6 +68,8 @@ public:
     void destroyMutex(Mutex &mutex) override;
     bool lockMutex(Mutex &mutex) override;
     bool unlockMutex(Mutex &mutex) override;
+    bool loadLibrary(String name, PluginLibrary &outLibrary) override;
+    bool unloadLibrary(PluginLibrary &library) override;
 };
 
 #endif

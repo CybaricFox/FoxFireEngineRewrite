@@ -7,8 +7,9 @@
 #include "src/defines.h"
 #include "src/modules/engine/Library/AssetMap.h"
 #include "src/modules/engine/Memory/DynamicArray.h"
-#include "src/modules/engine/Resources/EngineResourceTypes.h"
 #include "src/modules/engine/Resources/EngineShaderTypes.h"
+#include "foxfire_export.h"
+#include "src/modules/engine/Resources/EngineTextureTypes.h"
 
 /**
  *  @file Shader.h
@@ -73,7 +74,7 @@ struct ShaderConfig {
     bool bDepthWrite = false;
 };
 
-class Shader {
+class FOXFIRE_API Shader {
 private:
     unsigned int id = INVALID_ID_U32;
     String name{};

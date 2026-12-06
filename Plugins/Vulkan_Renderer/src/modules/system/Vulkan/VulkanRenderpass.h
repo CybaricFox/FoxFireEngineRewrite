@@ -11,11 +11,13 @@
  */
 
 #pragma once
-#include <vulkan/vulkan.h>
+#include <vulkan/vulkan_core.h>
 
-#include "VulkanCommandBuffer.h"
-#include "src/modules/engine/Core/Engine.h"
+#include "VulkanDevice.h"
+#include "src/modules/engine/Library/String.h"
+#include "src/modules/engine/Memory/DynamicArray.h"
 #include "src/modules/engine/Renderer/IRenderpass.h"
+
 
 class VulkanRenderpass : public IRenderpass{
 private:

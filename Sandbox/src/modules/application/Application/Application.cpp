@@ -538,6 +538,15 @@ bool Application::update(const float deltaTime) {
 
 void Application::initialize() {
     std::construct_at(reinterpret_cast<ApplicationState *>(gameInstance.state));
+    plugins.initialize(1);
+
+    //Create plugins
+    //Load plugins (DOES NOT WORK ON LINUX!)
+    PluginLibrary& library = *plugins.emplace();
+    if (!platform->loadLibrary("Vulkan_Renderer", library)) {
+        Logger::logFatal("Failed to load library.");
+        return;
+    }
 
     Engine::initialize();
 }

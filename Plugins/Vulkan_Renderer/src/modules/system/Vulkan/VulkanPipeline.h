@@ -11,7 +11,9 @@
  */
 
 #pragma once
-#include "VulkanSwapchain.h"
+#include "VulkanCommandBuffer.h"
+#include "VulkanRenderpass.h"
+#include "src/modules/engine/Resources/EngineTextureTypes.h"
 
 
 struct VulkanPipelineConfig {

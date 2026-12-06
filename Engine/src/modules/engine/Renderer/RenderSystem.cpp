@@ -169,6 +169,10 @@ void RenderSystem::destroyGeometry(Geometry &geometry) const {
     backend->destroyGeometry(geometry);
 }
 
+void RenderSystem::resizeTexture(Texture &texture, const unsigned int width, const unsigned int height) const {
+    backend->resizeTexture(texture, width, height);
+}
+
 bool RenderSystem::buildPacket(IRenderView *renderView, void* meshData, RenderViewPacket &packet, LinearAllocator& allocator) {
     return renderView->buildPacket(meshData, packet, allocator);
 }
@@ -185,7 +189,13 @@ bool RenderSystem::initializeSystem(ISystemConfig *config) {
     bIsCurrentlyResizing = false;
     framesSinceResizeRequested = 0;
 
-    backend = IRendererBackend::create(VULKAN, SystemManager::getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->getPlatformState(), renderConfig.majorVersion, renderConfig.minorVersion, renderConfig.patchVersion);
+    if (!renderConfig.renderPlugin) {
+        Logger::logFatal("No render plugin was provided to the render system!");
+        return false;
+    }
+
+    renderConfig.renderPlugin->load();
+
     if (backend == nullptr) {
         Logger::logFatal("Failed to create the backend renderer!");
         return false;
@@ -210,7 +220,8 @@ void RenderSystem::shutdownSystem() {
     //Not sure where to put this so it goes here for now.
     UIText::shutdown();
 
-    delete backend;
+    const ULong backendSize = backend->getSize();
+    FF_Memory::ff_free<IRendererBackend>(backend, RENDER_BACKEND_MANUAL, backendSize);
     backend = nullptr;
 }
 

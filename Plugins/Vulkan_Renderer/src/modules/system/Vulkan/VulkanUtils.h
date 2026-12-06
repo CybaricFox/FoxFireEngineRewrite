@@ -11,11 +11,13 @@
  */
 
 #pragma once
-#include <vulkan/vulkan.h>
+
+#include <vulkan/vulkan_core.h>
 
 #include "VulkanContext.h"
 #include "VulkanTypes.h"
-#include "src/defines.h"
+#include "src/modules/engine/Library/String.h"
+#include "src/modules/engine/Resources/ResourceSystem.h"
 
 /**
  * @brief Contains a collection of useful functions for Vulkan.
@@ -41,4 +43,6 @@ public:
 
     static bool createShaderModule(VulkanContext &context, const String &name, const String &typeString, VkShaderStageFlagBits stageFlags, unsigned int stageIndex, VulkanShaderStage
                                    *shaderStages, ResourceSystem &resources);
+
+    static bool createSurface(VulkanContext &context);
 };

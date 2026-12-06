@@ -3,6 +3,7 @@
 //
 
 #include "VulkanMain.h"
+#include "src/modules/engine/Memory/FF_Memory.h"
 
 #if defined(_WIN32)
     #define PLUGIN_EXPORT __declspec(dllexport)
@@ -11,9 +12,9 @@
 #endif
 
 extern "C" __declspec(dllexport) IPlugin* createPlugin() {
-    return new VulkanMain();
+    return FF_Memory::ff_allocate<VulkanMain>(GAME);
 }
 
-extern "C" __declspec(dllexport) void destroyPlugin(const IPlugin* plugin) {
-    delete plugin;
+extern "C" __declspec(dllexport) void destroyPlugin(IPlugin* plugin) {
+    FF_Memory::ff_free<VulkanMain>(plugin, GAME);
 }

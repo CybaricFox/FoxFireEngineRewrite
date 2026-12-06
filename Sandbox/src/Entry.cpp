@@ -1,7 +1,7 @@
 #include "src/modules/engine/Core/GameInstance.h"
 #include "src/modules/engine/Core/Engine.h"
 
-#include "modules/game/Game/Application.h"
+#include "modules/application/Application/Application.h"
 
 //Function that creates the game on the engine side
 void createApplication(GameInstance& instance, Engine*& engine) {

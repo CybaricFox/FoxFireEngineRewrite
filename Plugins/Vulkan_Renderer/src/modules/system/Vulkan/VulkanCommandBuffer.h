@@ -11,15 +11,13 @@
  */
 
 #pragma once
-#include <vulkan/vulkan.h>
-
+#include "VulkanBuffer.h"
 #include "VulkanDevice.h"
-#include "VulkanState.h"
 
 class VulkanCommandBuffer {
 private:
     VkCommandBuffer handle{};
-    VulkanState state{};
+    VulkanBufferState state{};
 
 public:
     /**
@@ -31,13 +29,13 @@ public:
      * @brief Gets the current state of this command buffer.
      * @return
      */
-    [[nodiscard]] VulkanState getState() const {return state;}
+    [[nodiscard]] VulkanBufferState getState() const {return state;}
 
     /**
      * @brief Sets the command buffer's state.
      * @param newState
      */
-    void setState(const VulkanState newState) {state = newState;}
+    void setState(const VulkanBufferState newState) {state = newState;}
     /**
      * @brief Destroys the VKCommandBuffer.
      */

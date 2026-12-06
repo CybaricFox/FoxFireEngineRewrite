@@ -79,7 +79,6 @@ public:
      */
     virtual void printConsoleError(const char* message, unsigned char color) = 0;
 
-    virtual bool createSurface() = 0;
     virtual double getAbsoluteTime() = 0;
     virtual bool processMessages() = 0;
     virtual void getRequiredExtensions(DynamicArray<const char*>& extensions) = 0;
@@ -98,4 +97,6 @@ public:
     virtual void destroyMutex(Mutex& mutex) = 0;
     virtual bool lockMutex(Mutex& mutex) = 0;
     virtual bool unlockMutex(Mutex& mutex) = 0;
+    virtual bool loadLibrary(String name, PluginLibrary& outContext) = 0;
+    virtual bool unloadLibrary(PluginLibrary &library) = 0;
 };

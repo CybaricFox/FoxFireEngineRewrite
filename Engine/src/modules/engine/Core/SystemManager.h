@@ -8,6 +8,7 @@
 #include "src/modules/engine/Memory/LinearAllocator.h"
 #include "src/defines.h"
 #include "foxfire_export.h"
+#include "IPlugin.h"
 
 /**
  *  @file SystemManager.h
@@ -33,7 +34,7 @@ private:
 
 public:
     bool initialize();
-    void shutdown(GameInstance &gameInstance);
+    void shutdown(GameInstance &gameInstance, DynamicArray<PluginLibrary> &plugins);
 
     template <typename T>
     requires std::derived_from<T, ISystem>
@@ -41,8 +42,8 @@ public:
 
     bool update(unsigned int deltaTime);
 
-    bool registerEngineSystemsPreBoot(const GameInstance &gameInstance);
-    bool registerEngineSystemsPostBoot(GameInstance &gameInstance);
+    bool registerEngineSystemsPreBoot(const GameInstance &gameInstance, DynamicArray<PluginLibrary>& plugins);
+    bool registerEngineSystemsPostBoot(GameInstance &gameInstance, DynamicArray<PluginLibrary>& plugins);
 };
 
 template<typename T>

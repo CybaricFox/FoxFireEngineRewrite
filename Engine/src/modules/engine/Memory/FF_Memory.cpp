@@ -221,7 +221,7 @@ String FF_Memory::getMemoryUsage() {
     float totalAmount = 1;
     String totalUnit = getUnitForSize(totalSpace, totalAmount);
 
-    double percentUsed = static_cast<double>(usedSpace) / static_cast<double>(totalSpace);
+    double percentUsed = 100 * (static_cast<double>(usedSpace) / static_cast<double>(totalSpace));
 
     outString += "Overall Memory Usage: \n";
 

@@ -21,6 +21,14 @@ void Platform::processInputs() const {
     platformState->processInputs(*inputSystemRef);
 }
 
+bool Platform::loadLibrary(const String &name, PluginLibrary &outLibrary) {
+    return platformState->loadLibrary(name, outLibrary);
+}
+
+bool Platform::unloadLibrary(PluginLibrary &library) {
+    return platformState->unloadLibrary(library);
+}
+
 bool Platform::initializeSystem(ISystemConfig *config) {
     if (!platformState) return false;
 
@@ -46,10 +54,6 @@ void Platform::ff_sleep(const unsigned long ms) {
 
 void Platform::getRequiredExtensions(DynamicArray<const char*>& extensions) {
     platformState->getRequiredExtensions(extensions);
-}
-
-bool Platform::createSurface() const {
-    return platformState->createSurface();
 }
 
 void* Platform::platform_allocate(const unsigned long size, bool align) {

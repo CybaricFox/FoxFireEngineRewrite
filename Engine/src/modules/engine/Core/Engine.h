@@ -15,6 +15,7 @@
 #include "../Library/Clock.h"
 #include "GameInstance.h"
 #include "foxfire_export.h"
+#include "IPlugin.h"
 #include "Metrics.h"
 #include "SystemManager.h"
 #include "src/modules/engine/Renderer/RenderSystem.h"
@@ -61,6 +62,8 @@ protected:
     LinearAllocator frameAllocator{};
 
     Metrics engineMetrics{};
+
+    DynamicArray<PluginLibrary> plugins{};
 
     /**
      * @brief Quits the application when called.

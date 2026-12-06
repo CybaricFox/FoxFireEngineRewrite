@@ -11,11 +11,12 @@
  */
 
 #pragma once
+#include <vulkan/vulkan_core.h>
 
-#include <vulkan/vulkan.h>
-
-#include "VulkanRenderpass.h"
-#include "src/modules/engine/Renderer/Vulkan/VulkanDevice.h"
+#include "VulkanDevice.h"
+#include "src/modules/engine/Resources/EngineRendererTypes.h"
+#include "src/modules/engine/Resources/EngineRenderTargetTypes.h"
+#include "src/modules/engine/Resources/EngineTextureTypes.h"
 
 class VulkanSwapchain {
 private:
@@ -38,9 +39,9 @@ public:
     [[nodiscard]] bool isRecreatingSwapchain() const {return bRecreateSwapchain;}
     [[nodiscard]] bool needsResize() const {return bIsSwapchainDirty;}
     RenderTarget& getRenderTarget(const unsigned int index) {return renderTargets[index];}
-    Texture& getTexture(const unsigned int index) const {return textures[index];}
-    Texture& getDepthTexture(const unsigned int index) const {return depthTextures[index];}
-    unsigned int getFlags() const {return flags;}
+    [[nodiscard]] Texture& getTexture(const unsigned int index) const {return textures[index];}
+    [[nodiscard]] Texture& getDepthTexture(const unsigned int index) const {return depthTextures[index];}
+    [[nodiscard]] unsigned int getFlags() const {return flags;}
 
     void setFlag(RendererConfigFlags flag, bool value);
 
@@ -62,7 +63,7 @@ public:
      * @return
      */
     bool createSwapchain(unsigned int frameBufferWidth, unsigned int frameBufferHeight, VulkanDevice &device, const VkSurfaceKHR &surface, unsigned
-                         int &currentFrame, IRendererBackend *backendRef, VkAllocationCallbacks *allocator, unsigned int newFlags);
+                         int &currentFrame, VkAllocationCallbacks *allocator, unsigned int newFlags);
 
     /**
      * @brief Initializes the swapchain for use. Reuses the flags set by a previous creation call.
@@ -76,8 +77,8 @@ public:
      * @return
      */
     bool createSwapchain(const unsigned int frameBufferWidth, const unsigned int frameBufferHeight, VulkanDevice &device, const VkSurfaceKHR &surface, unsigned
-                         int &currentFrame, IRendererBackend *backendRef, VkAllocationCallbacks *allocator) {
-        return createSwapchain(frameBufferWidth, frameBufferHeight, device, surface, currentFrame, backendRef, allocator, flags);
+                         int &currentFrame, VkAllocationCallbacks *allocator) {
+        return createSwapchain(frameBufferWidth, frameBufferHeight, device, surface, currentFrame, allocator, flags);
     }
 
     bool detectDepthFormat(VulkanDevice &device);

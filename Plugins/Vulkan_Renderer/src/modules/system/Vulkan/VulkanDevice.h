@@ -69,11 +69,13 @@ private:
         VulkanPhysicalDeviceFamilyInfo& physicalDeviceFamilyInfo,
         VulkanSwapChainSupportInfo& swapChainSupport);
 public:
+    void shutdown(const VkAllocationCallbacks *allocator);
+
     bool createDevice(VkInstance &instance, VkSurfaceKHR &surface, const VkAllocationCallbacks *allocator);
     void querySwapChainSupport(VkPhysicalDevice vulkanPhysicalDevice, VkSurfaceKHR surface, VulkanSwapChainSupportInfo& vulkanSwapchainSupportInfo);
     [[nodiscard]] bool supportsDeviceLocalBit() const {return bSupportsDeviceLocalBit;}
 
-    VkDevice& getLogicalDevice(){return logicalDevice;}
+    VkDevice& getLogicalDevice() {return logicalDevice;}
     VulkanSwapChainSupportInfo& getSwapChainSupportInfo(){return swapChainSupportInfo;}
     int& getGraphicsQueueIndex() {return graphicsQueueIndex;}
     int& getPresentQueueIndex() {return presentQueueIndex;}

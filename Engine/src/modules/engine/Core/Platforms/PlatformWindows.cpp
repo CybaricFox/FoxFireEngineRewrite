@@ -231,22 +231,6 @@ void PlatformWindows::printConsoleError(const char* message, const unsigned char
     WriteConsoleA(GetStdHandle(STD_ERROR_HANDLE), message, length, &written, nullptr);
 }
 
-bool PlatformWindows::createSurface() {
-    VulkanContext* vulkanContext = &VulkanBackend::vulkanContext;
-
-    VkWin32SurfaceCreateInfoKHR createInfo = {VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
-    createInfo.hinstance = instance;
-    createInfo.hwnd = hwnd;
-
-    if (const VkResult result = vkCreateWin32SurfaceKHR(vulkanContext->getInstance(), &createInfo, vulkanContext->getAllocator(), &surface); result != VK_SUCCESS) {
-        printConsoleError("Failed to create Vulkan surface for windows.", 0);
-        return false;
-    }
-
-    vulkanContext->getSurface() = surface;
-    return true;
-}
-
 double PlatformWindows::getAbsoluteTime() {
     if (clockFrequency == 0) {
         setupClock();
@@ -401,6 +385,46 @@ bool PlatformWindows::unlockMutex(Mutex &mutex) {
 
     const int result = ReleaseMutex(mutex.data);
     return result != 0;
+}
+
+bool PlatformWindows::loadLibrary(const String name, PluginLibrary& outLibrary) {
+    if (name.isEmpty()) return false;
+
+    const String location = "Plugins/" + name;
+    const HMODULE module = LoadLibraryA(location.getAsCharString());
+    if (!module) return false;
+
+    const auto createPlugin = reinterpret_cast<CreatePlugin>(GetProcAddress(module, "createPlugin"));
+
+    if (!createPlugin) return false;
+
+    outLibrary.plugin = createPlugin();
+    outLibrary.destructor = reinterpret_cast<DestroyPlugin>(GetProcAddress(module, "destroyPlugin"));
+    outLibrary.size = sizeof(HMODULE);
+    outLibrary.data = module;
+    outLibrary.name = name;
+    outLibrary.fileName = name + ".dll";
+
+    return true;
+}
+
+bool PlatformWindows::unloadLibrary(PluginLibrary& library) {
+    if (library.name.isEmpty() || !library.data) return false;
+
+    library.destructor(library.plugin);
+
+    if (FreeLibrary(static_cast<HMODULE>(library.data)) != 0) {
+        library.data = nullptr;
+        library.size = 0;
+        library.name.destroy();
+        library.fileName.destroy();
+        library.plugin = nullptr;
+        library.destructor = nullptr;
+        return true;
+    }
+
+    Logger::logError("Windows failed to unload library.");
+    return false;
 }
 
 #endif

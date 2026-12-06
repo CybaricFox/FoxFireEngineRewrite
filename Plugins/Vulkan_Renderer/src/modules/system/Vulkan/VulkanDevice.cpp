@@ -7,7 +7,6 @@
 #include <cstring>
 #include <iomanip>
 #include <sstream>
-#include <vulkan/vulkan.h>
 
 #include "VulkanUtils.h"
 #include "src/modules/engine/Library/Logger.h"
@@ -345,6 +344,45 @@ bool VulkanDevice::physicalDeviceMeetsRequirements(VkPhysicalDevice vulkanPhysic
     }
 
     return false;
+}
+
+void VulkanDevice::shutdown(const VkAllocationCallbacks* allocator) {
+    FF_Memory::ff_clear(&getSwapChainSupportInfo().capabilities, sizeof(getSwapChainSupportInfo().capabilities));
+
+    getGraphicsQueueIndex() = -1;
+    getPresentQueueIndex() = -1;
+    getTransferQueueIndex() = -1;
+
+    if (getCommandPool()) {
+        Logger::logDebug("Destroying command pools.");
+        vkDestroyCommandPool(getLogicalDevice(), getCommandPool(), allocator);
+        getCommandPool() = nullptr;
+    }
+
+    Logger::logDebug("Destroying logical device.");
+    if (getLogicalDevice()) {
+        vkDestroyDevice(getLogicalDevice(), allocator);
+        getLogicalDevice() = nullptr;
+    }
+
+    Logger::logInfo("Releasing Vulkan device resources");
+    getGraphicsQueue() = nullptr;
+    getPresentQueue() = nullptr;
+    getTransferQueue() = nullptr;
+
+    if (getSwapChainSupportInfo().formats) {
+        FF_Memory::ff_free_recursive<VkSurfaceFormatKHR>(getSwapChainSupportInfo().formats, RENDER, getSwapChainSupportInfo().formatCount);
+        getSwapChainSupportInfo().formats = nullptr;
+        getSwapChainSupportInfo().formatCount = 0;
+    }
+
+    if (getSwapChainSupportInfo().presentModes) {
+        FF_Memory::ff_free_recursive<VkPresentModeKHR>(getSwapChainSupportInfo().presentModes, RENDER, getSwapChainSupportInfo().presentCount);
+        getSwapChainSupportInfo().presentModes = nullptr;
+        getSwapChainSupportInfo().presentCount = 0;
+    }
+
+    getPhysicalDevice() = nullptr;
 }
 
 void VulkanDevice::querySwapChainSupport(VkPhysicalDevice vulkanPhysicalDevice, VkSurfaceKHR surface, VulkanSwapChainSupportInfo& vulkanSwapchainSupportInfo) {

@@ -4,8 +4,6 @@
 
 #include "VulkanRenderpass.h"
 
-#include "VulkanBackend.h"
-
 void VulkanRenderpass::shutdown() {
     handle = nullptr;
     framebuffers.shutdown();
