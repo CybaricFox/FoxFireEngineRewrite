@@ -15,6 +15,7 @@
 #include "../Library/Clock.h"
 #include "GameInstance.h"
 #include "foxfire_export.h"
+#include "IApplication.h"
 #include "IPlugin.h"
 #include "Metrics.h"
 #include "SystemManager.h"
@@ -26,15 +27,14 @@
 /**
  * @brief The core of the engine.
  */
-class FOXFIRE_API Engine {
+class FOXFIRE_API Engine final {
 private:
     SystemManager systemManager{};
 
     /** @brief Handler for the log file */
     FileHandler logHandler{};
 
-    /** @brief Pointer to the derived game class set by the user. */
-    Engine* engine = nullptr;
+    IApplication* application = nullptr;
 
     /** @brief Whether the engine is running correctly. */
     bool bIsRunning = false;
@@ -43,11 +43,9 @@ private:
     /** @brief Whether the engine has finished initialization. */
     bool bIsInitialized = false;
 
+    void destroyApplication();
+
 protected:
-    InputSystem* inputSystem = nullptr;
-    Platform* platform = nullptr;
-    JobSystem* jobSystem = nullptr;
-    RenderSystem* renderSystem = nullptr;
     /** @brief The amount of time the previous frame took */
     double lastTime = 0;
 
@@ -58,8 +56,6 @@ protected:
     //Holds config data
     /** @brief Holds Game-specific config data */
     GameInstance gameInstance{};
-
-    LinearAllocator frameAllocator{};
 
     Metrics engineMetrics{};
 
@@ -73,7 +69,7 @@ protected:
     /**
      * @brief Runs startup commands after all systems have been initialized.
      */
-    virtual void startup();
+     void startup();
 
     /**
      * @brief Starts and continues the run loop.
@@ -85,24 +81,7 @@ protected:
      * @param newWidth The new width of the window.
      * @param newHeight The new height of the window.
      */
-    virtual void resize(unsigned short newWidth, unsigned short newHeight);
-
-    /**
-     * @brief Called once per frame.
-     * @param deltaTime Time this frame took.
-     * @return False if something went wrong.
-     */
-    virtual bool update (float deltaTime);
-
-    /**
-     * @brief Tells the render system to render. Called once per frame.
-     * @param deltaTime Time this frame took.
-     * @param renderPacket
-     * @return False if something went wrong.
-     */
-    virtual bool render(float deltaTime, RenderPacket &renderPacket) = 0;
-
-    bool bModelsLoaded = false;
+     void resize(unsigned short newWidth, unsigned short newHeight);
 
     [[nodiscard]] unsigned int getWindowAttachmentCount() const;
 
@@ -110,27 +89,28 @@ protected:
      * @brief Sets up configs needed to initialize systems. Runs after memory initialization but before initialize();
      * @return
      */
-    virtual bool boot() {
-        if (engine == this) {
-            Logger::logFatal("Engine set to itself! Engine should be set to a derived class!");
+     [[nodiscard]] bool boot() const {
+        if (!application) {
+            Logger::logFatal("Cannot boot! Application is null!");
             return false;
         }
 
-        return engine->boot();
+        return application->boot();
     }
 
 public:
     explicit Engine(const GameInstance& instance);
-    virtual ~Engine();
+    ~Engine();
 
     /**
      * @brief Sets the engine pointer. Do not call manually.
-     * @param derivedEngine The user-defined game instance.
+     * @param newApplication
+     * @param newApplication
      */
-    void setEngineRef(Engine& derivedEngine);
+    void setApplication(IApplication *newApplication);
 
     /**
      * @brief Initializes systems.
      */
-    virtual void initialize();
+    void initialize();
 };

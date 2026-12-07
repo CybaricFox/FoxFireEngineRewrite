@@ -23,7 +23,7 @@ void Application::loadModels() {
         Logger::logDebug("Loading models");
         bModelsLoaded = true;
 
-        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance.state);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
 
         if (!MeshUtils::loadMeshFromResource("Maxwell", state.maxwell)) {
             Logger::logError("Failed to load Maxwell.");
@@ -32,10 +32,10 @@ void Application::loadModels() {
 }
 
 bool Application::configureRenderViews() {
-    gameInstance.config.renderViews.initialize(4);
+    gameInstance->config.renderViews.initialize(4);
 
     //Load render views
-    RenderViewConfig& worldConfig = *gameInstance.config.renderViews.emplace();
+    RenderViewConfig& worldConfig = *gameInstance->config.renderViews.emplace();
     worldConfig.type = RENDER_VIEW_WORLD;
     worldConfig.width = 0;
     worldConfig.height = 0;
@@ -62,9 +62,9 @@ bool Application::configureRenderViews() {
     worldAttachment2.loadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OP_DONT_CARE;
     worldAttachment2.storeOperation = RENDER_TARGET_ATTACHMENT_STORE_OP_STORE;
     worldAttachment2.bPresentAfter = false;
-    worldPassConfig.renderTargetCount = renderSystem->getWindowAttachmentCount();
+    worldPassConfig.renderTargetCount = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->getWindowAttachmentCount();
 
-    RenderViewConfig& uiConfig = *gameInstance.config.renderViews.emplace();
+    RenderViewConfig& uiConfig = *gameInstance->config.renderViews.emplace();
     uiConfig.type = RENDER_VIEW_UI;
     uiConfig.width = 0;
     uiConfig.height = 0;
@@ -85,9 +85,9 @@ bool Application::configureRenderViews() {
     uiAttachment.loadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OP_LOAD;
     uiAttachment.storeOperation = RENDER_TARGET_ATTACHMENT_STORE_OP_STORE;
     uiAttachment.bPresentAfter = true;
-    uiPassConfig.renderTargetCount = renderSystem->getWindowAttachmentCount();
+    uiPassConfig.renderTargetCount = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->getWindowAttachmentCount();
 
-    RenderViewConfig& skyboxConfig = *gameInstance.config.renderViews.emplace();
+    RenderViewConfig& skyboxConfig = *gameInstance->config.renderViews.emplace();
     skyboxConfig.type = RENDER_VIEW_SKYBOX;
     skyboxConfig.width = 0;
     skyboxConfig.height = 0;
@@ -108,9 +108,9 @@ bool Application::configureRenderViews() {
     skyboxAttachment.loadOperation = RENDER_TARGET_ATTACHMENT_LOAD_OP_DONT_CARE;
     skyboxAttachment.storeOperation = RENDER_TARGET_ATTACHMENT_STORE_OP_STORE;
     skyboxAttachment.bPresentAfter = false;
-    skyboxPassConfig.renderTargetCount = renderSystem->getWindowAttachmentCount();
+    skyboxPassConfig.renderTargetCount = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->getWindowAttachmentCount();
 
-    RenderViewConfig& pickConfig = *gameInstance.config.renderViews.emplace();
+    RenderViewConfig& pickConfig = *gameInstance->config.renderViews.emplace();
     pickConfig.type = RENDER_VIEW_PICK;
     pickConfig.width = 0;
     pickConfig.height = 0;
@@ -158,7 +158,7 @@ bool Application::configureRenderViews() {
 }
 
 void Application::toggleVsync() const {
-    renderSystem->setFlag(RENDERER_CONFIG_FLAG_VSYNC, !renderSystem->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC));
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->setFlag(RENDERER_CONFIG_FLAG_VSYNC, !SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC));
 }
 
 void Application::onVsyncChanged(const String &name) const {
@@ -168,18 +168,16 @@ void Application::onVsyncChanged(const String &name) const {
 }
 
 void Application::vsyncCommand() const {
-    const int value = !renderSystem->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC);
+    const int value = !SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC);
     SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->executeCommand("set_int vsync " + toString(value));
 }
 
-Application::Application(const GameInstance& instance)
-    :Engine(instance)
-{
-
+void Application::quit() {
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(QUIT, {});
 }
 
-Application::~Application() {
-    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance.state);
+void Application::shutdown() {
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
 
     state.skybox.shutdown();
     state.bitmapText.destroy();
@@ -191,8 +189,8 @@ Application::~Application() {
     FF_Memory::ff_free<DynamicArray<GeometryRenderData>>(frameData.worldGeometries, DYNAMIC_ARRAY);
 }
 
-void Application::startup() {
-    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance.state);
+bool Application::startup() {
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
 
     state.debugConsole.load();
     SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(FF_VAR_CHANGED, [this](const EngineEventContext& context){onVsyncChanged(context.stringData);}, "Game.Vsync");
@@ -209,20 +207,20 @@ void Application::startup() {
     //Create ui text objects
     if (!state.bitmapText.create(UI_TEXT_TYPE_BITMAP, "Ubuntu-px24", 48, "It says Gullible on the cieling.")) {
         Logger::logError("Failed to create bitmap UI text.");
-        return;
+        return false;
     }
-    state.bitmapText.setPosition({20, static_cast<float>(gameInstance.config.startingHeight - 200), 0});
+    state.bitmapText.setPosition({20, static_cast<float>(gameInstance->config.startingHeight - 200), 0});
 
     if (!state.systemText.create(UI_TEXT_TYPE_SYSTEM, "Ubuntu-Regular", 24, "BOTTOM TEXT.")) {
         Logger::logError("Failed to create system UI text.");
-        return;
+        return false;
     }
     state.systemText.setPosition({50, 250, 0});
 
     //Create Skybox
     if (!state.skybox.initialize("Maxwell_Skybox")) {
         Logger::logError("Failed to initialize skybox.");
-        return;
+        return false;
     }
 
     //Create World Meshes
@@ -319,7 +317,7 @@ void Application::startup() {
     worldRenderView.subToEvent(swapTextureEvent);
 
     //Setup keymaps
-    Keymap* basicKeymap = FF_Memory::ff_allocate<Keymap>(GAME);
+    auto basicKeymap = FF_Memory::ff_allocate<Keymap>(GAME);
 
     KeymapCallback mCallback = []KeymapLambda{
         const ApplicationState& state = *static_cast<ApplicationState *>(data);
@@ -377,23 +375,23 @@ void Application::startup() {
         CameraUtils::moveDown(camera, moveSpeed * state.deltaTime);
     };
 
-    basicKeymap->addBinding(KEY_M, KEYMAP_BIND_PRESS, 0, gameInstance.state, mCallback, "Game.LogAllocations");
-    basicKeymap->addBinding(KEY_LEFT, KEYMAP_BIND_HOLD, 0, gameInstance.state, leftCallback, "Game.TurnLeft");
-    basicKeymap->addBinding(KEY_RIGHT, KEYMAP_BIND_HOLD, 0, gameInstance.state, rightCallback, "Game.TurnRight");
-    basicKeymap->addBinding(KEY_UP, KEYMAP_BIND_HOLD, 0, gameInstance.state, upCallback, "Game.TurnUp");
-    basicKeymap->addBinding(KEY_DOWN, KEYMAP_BIND_HOLD, 0, gameInstance.state, downCallback, "Game.TurnDown");
-    basicKeymap->addBinding(KEY_W, KEYMAP_BIND_HOLD, 0, gameInstance.state, wCallback, "Game.MoveForward");
-    basicKeymap->addBinding(KEY_A, KEYMAP_BIND_HOLD, 0, gameInstance.state, aCallback, "Game.MoveLeft");
-    basicKeymap->addBinding(KEY_S, KEYMAP_BIND_HOLD, 0, gameInstance.state, sCallback, "Game.MoveBackward");
-    basicKeymap->addBinding(KEY_D, KEYMAP_BIND_HOLD, 0, gameInstance.state, dCallback, "Game.MoveRight");
-    basicKeymap->addBinding(KEY_SPACE, KEYMAP_BIND_HOLD, 0, gameInstance.state, spaceCallback, "Game.MoveUp");
-    basicKeymap->addBinding(KEY_LSHIFT, KEYMAP_BIND_HOLD, KEYMAP_MODIFIER_SHIFT, gameInstance.state, shiftCallback, "Game.MoveDown");
+    basicKeymap->addBinding(KEY_M, KEYMAP_BIND_PRESS, 0, gameInstance->state, mCallback, "Game.LogAllocations");
+    basicKeymap->addBinding(KEY_LEFT, KEYMAP_BIND_HOLD, 0, gameInstance->state, leftCallback, "Game.TurnLeft");
+    basicKeymap->addBinding(KEY_RIGHT, KEYMAP_BIND_HOLD, 0, gameInstance->state, rightCallback, "Game.TurnRight");
+    basicKeymap->addBinding(KEY_UP, KEYMAP_BIND_HOLD, 0, gameInstance->state, upCallback, "Game.TurnUp");
+    basicKeymap->addBinding(KEY_DOWN, KEYMAP_BIND_HOLD, 0, gameInstance->state, downCallback, "Game.TurnDown");
+    basicKeymap->addBinding(KEY_W, KEYMAP_BIND_HOLD, 0, gameInstance->state, wCallback, "Game.MoveForward");
+    basicKeymap->addBinding(KEY_A, KEYMAP_BIND_HOLD, 0, gameInstance->state, aCallback, "Game.MoveLeft");
+    basicKeymap->addBinding(KEY_S, KEYMAP_BIND_HOLD, 0, gameInstance->state, sCallback, "Game.MoveBackward");
+    basicKeymap->addBinding(KEY_D, KEYMAP_BIND_HOLD, 0, gameInstance->state, dCallback, "Game.MoveRight");
+    basicKeymap->addBinding(KEY_SPACE, KEYMAP_BIND_HOLD, 0, gameInstance->state, spaceCallback, "Game.MoveUp");
+    basicKeymap->addBinding(KEY_LSHIFT, KEYMAP_BIND_HOLD, KEYMAP_MODIFIER_SHIFT, gameInstance->state, shiftCallback, "Game.MoveDown");
     basicKeymap->addBinding(KEY_ESCAPE, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{quit();}, "Game.Quit");
     basicKeymap->addBinding(KEY_1, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{swapTextureEvent.call();}, "Game.SwapTextures");
     basicKeymap->addBinding(KEY_2, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{loadModelsEvent.call();}, "Game.LoadModels");
     basicKeymap->addBinding(KEY_4, KEYMAP_BIND_PRESS, 0, nullptr, [&state]KeymapLambda{state.debugConsole.setVisibility(!state.debugConsole.isVisible());}, "Game.DebugVisibility");
 
-    inputSystem->pushKeymap(basicKeymap);
+    SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pushKeymap(basicKeymap);
 
     loadModelsEvent.subscribe([this](){loadModels();});
 
@@ -403,17 +401,19 @@ void Application::startup() {
     frameData.worldGeometries = FF_Memory::ff_allocate<DynamicArray<GeometryRenderData>>(DYNAMIC_ARRAY);
     frameData.worldGeometries->initialize(512);
 
-    Engine::startup();
+    return true;
 }
 
 bool Application::update(const float deltaTime) {
+    InputSystem& inputSystem = *SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT);
+
     if (!frameData.worldGeometries->isEmpty()) {
         frameData.worldGeometries->clear();
     }
 
     frameAllocator.freeAll();
 
-    auto& state = *reinterpret_cast<ApplicationState*>(gameInstance.state);
+    auto& state = *reinterpret_cast<ApplicationState*>(gameInstance->state);
 
     state.updateClock.start();
     state.deltaTime = deltaTime;
@@ -435,11 +435,11 @@ bool Application::update(const float deltaTime) {
     const Vector3f uiRotation = CameraUtils::getRotation(camera);
 
     //Get Mouse State
-    const bool leftDown = inputSystem->isButtonDown(BUTTON_LEFT);
-    const bool rightDown = inputSystem->isButtonDown(BUTTON_RIGHT);
+    const bool leftDown = inputSystem.isButtonDown(BUTTON_LEFT);
+    const bool rightDown = inputSystem.isButtonDown(BUTTON_RIGHT);
     int mouseX = 0;
     int mouseY = 0;
-    inputSystem->getMousePosition(mouseX, mouseY);
+    inputSystem.getMousePosition(mouseX, mouseY);
 
     //Convert to NDC
     const float ndcMouseX = FF_Math::convertFloatRange(static_cast<float>(mouseX), 0, state.width, -1, 1);
@@ -448,7 +448,7 @@ bool Application::update(const float deltaTime) {
     //Calculate frame average
     double fps = 0;
     double frameTime = 0;
-    engineMetrics.getFrameMetrics(fps, frameTime);
+    metrics->getFrameMetrics(fps, frameTime);
 
     //Update Frustum
     Vector3f forward = CameraUtils::getForward(camera);
@@ -523,7 +523,7 @@ bool Application::update(const float deltaTime) {
     display += state.hoveredId == INVALID_ID_U32 ? "None" : toString(state.hoveredId);
     display += " Drawn Geometries: " + toString(drawCount) + "\n";
     display += "V-SYNC: ";
-    display += renderSystem->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC) ? "ON" : "OFF";
+    display += SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC) ? "ON" : "OFF";
     display += "\nUpdate Time: " + toString(state.lastUpdateTime * 1000000, 3) + "us Render Time: " + toString(state.renderClock.getElapsedTime() * 1000000, 3) + "us";
 
     state.bitmapText.setText(display);
@@ -533,51 +533,54 @@ bool Application::update(const float deltaTime) {
     state.updateClock.update();
     state.lastUpdateTime = state.updateClock.getElapsedTime();
 
-    return Engine::update(deltaTime);
+    return true;
 }
 
-void Application::initialize() {
-    std::construct_at(reinterpret_cast<ApplicationState *>(gameInstance.state));
+bool Application::initialize(DynamicArray<PluginLibrary> &plugins, GameInstance *instance, Metrics *newMetrics) {
     plugins.initialize(1);
+    gameInstance = instance;
+    metrics = newMetrics;
+
+    std::construct_at(reinterpret_cast<ApplicationState *>(gameInstance->state));
 
     //Create plugins
     //Load plugins (DOES NOT WORK ON LINUX!)
     PluginLibrary& library = *plugins.emplace();
-    if (!platform->loadLibrary("Vulkan_Renderer", library)) {
+    if (!SystemManager::getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->loadLibrary("Vulkan_Renderer", library)) {
         Logger::logFatal("Failed to load library.");
-        return;
+        return false;
     }
 
-    Engine::initialize();
+    return true;
 }
 
 bool Application::boot() {
     frameAllocator.initialize(MEBIBYTES(64));
 
-    ApplicationState& state = *(reinterpret_cast<ApplicationState *>(gameInstance.state));
+    ApplicationState& state = *(reinterpret_cast<ApplicationState *>(gameInstance->state));
 
     state.debugConsole.initialize();
 
     //Setup font config
-    gameInstance.config.fontConfig.bAutoRelease = false;
-    gameInstance.config.fontConfig.defaultBitmapFontCount = 1;
-    gameInstance.config.fontConfig.defaultSystemFontCount = 1;
-    gameInstance.config.fontConfig.maxBitmapFonts = 101;
-    gameInstance.config.fontConfig.maxSystemFonts = 101;
+    gameInstance->config.fontConfig.bAutoRelease = false;
+    gameInstance->config.fontConfig.defaultBitmapFontCount = 1;
+    gameInstance->config.fontConfig.defaultSystemFontCount = 1;
+    gameInstance->config.fontConfig.maxBitmapFonts = 101;
+    gameInstance->config.fontConfig.maxSystemFonts = 101;
 
     BitmapFontConfig bitmapFontConfig{};
     bitmapFontConfig.name = "Ubuntu-px24";
     bitmapFontConfig.resourceName = "Ubuntu-px24";
     bitmapFontConfig.size = 24;
-    gameInstance.config.fontConfig.bitmapFontConfigs = FF_Memory::ff_allocate_recursive<BitmapFontConfig>(ARRAY, 1);
-    gameInstance.config.fontConfig.bitmapFontConfigs[0] = bitmapFontConfig;
+    gameInstance->config.fontConfig.bitmapFontConfigs = FF_Memory::ff_allocate_recursive<BitmapFontConfig>(ARRAY, 1);
+    gameInstance->config.fontConfig.bitmapFontConfigs[0] = bitmapFontConfig;
 
     SystemFontConfig systemFontConfig{};
     systemFontConfig.defaultSize = 24;
     systemFontConfig.name = "Ubuntu";
     systemFontConfig.resourceName = "Ubuntu";
-    gameInstance.config.fontConfig.systemFontConfigs = FF_Memory::ff_allocate_recursive<SystemFontConfig>(ARRAY, 1);
-    gameInstance.config.fontConfig.systemFontConfigs[0] = systemFontConfig;
+    gameInstance->config.fontConfig.systemFontConfigs = FF_Memory::ff_allocate_recursive<SystemFontConfig>(ARRAY, 1);
+    gameInstance->config.fontConfig.systemFontConfigs[0] = systemFontConfig;
 
     if (!configureRenderViews()) {
         Logger::logError("Failed to create render views during boot.");
@@ -588,7 +591,9 @@ bool Application::boot() {
 }
 
 bool Application::render(float deltaTime, RenderPacket &renderPacket) {
-    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance.state);
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
+
+    RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
 
     state.renderClock.start();
 
@@ -600,12 +605,12 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
 
     SkyboxPacketData skyboxPacketData{};
     skyboxPacketData.skybox = &state.skybox;
-    if (!renderSystem->buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Skybox_View"), &skyboxPacketData, renderPacket.views[0], frameAllocator)) {
+    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Skybox_View"), &skyboxPacketData, renderPacket.views[0], frameAllocator)) {
         Logger::logError("Failed to build skybox packet.");
         return false;
     }
 
-    if (!renderSystem->buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"), frameData.worldGeometries, renderPacket.views[1], frameAllocator)) {
+    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"), frameData.worldGeometries, renderPacket.views[1], frameAllocator)) {
         Logger::logError("Failed to build world packet.");
         return false;
     }
@@ -633,7 +638,7 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
         texts[3] = &state.debugConsole.getEntry();
     }
     uiPacketData.texts = texts;
-    if (!renderSystem->buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_UI_View"), &uiPacketData, renderPacket.views[2], frameAllocator)) {
+    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_UI_View"), &uiPacketData, renderPacket.views[2], frameAllocator)) {
         Logger::logError("Failed to build ui packet.");
         return false;
     }
@@ -644,7 +649,7 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
     pickPacketData.texts = uiPacketData.texts;
     pickPacketData.textCount = uiPacketData.textCount;
 
-    if (!renderSystem->buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Pick_View"), &pickPacketData, renderPacket.views[3], frameAllocator)) {
+    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Pick_View"), &pickPacketData, renderPacket.views[3], frameAllocator)) {
         Logger::logError("Failed to build pick packet.");
         return false;
     }
@@ -654,13 +659,13 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
     return true;
 }
 
-void Application::resize(const unsigned short newWidth, const unsigned short newHeight) {
-    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance.state);
+bool Application::resize(const unsigned short newWidth, const unsigned short newHeight) {
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
 
     state.width = newWidth;
     state.height = newHeight;
 
     state.bitmapText.setPosition({20, static_cast<float>(state.height - 200), 0});
 
-    Engine::resize(newWidth, newHeight);
+    return true;
 }

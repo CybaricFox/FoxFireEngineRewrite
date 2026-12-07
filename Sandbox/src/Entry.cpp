@@ -17,5 +17,8 @@ void createApplication(GameInstance& instance, Engine*& engine) {
 
     instance.memoryRequirement = sizeof(ApplicationState);
 
-    engine = new Application(instance);
+    engine = new Engine(instance);
+
+    const auto application = FF_Memory::ff_allocate<Application>(GAME);
+    engine->setApplication(application);
 }

@@ -24,6 +24,11 @@ void Engine::startup()
 
     Logger::logInfo("Beginning startup sequence");
 
+    if (!application->startup()) {
+        Logger::logFatal("Application failed to start up!");
+        return;
+    }
+
     resize(gameInstance.config.startingWidth, gameInstance.config.startingHeight);
 
     //Setup builtin engine events
@@ -54,7 +59,7 @@ void Engine::run() {
 
     while (bIsRunning) {
         //Input detection.
-        if (!platform->processMessages()) {
+        if (!SystemManager::getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->processMessages()) {
             bIsRunning = false;
         }
 
@@ -66,11 +71,11 @@ void Engine::run() {
             const double frameStartTime = Platform::getAbsoluteTime();
 
             //Updates jobs
-            jobSystem->update();
+            SystemManager::getSystem<JobSystem>(SYSTEM_TYPE_JOB)->update();
 
             engineMetrics.update(elapsedTime);
 
-            if (!engine->update(static_cast<float>(deltaTime))) {
+            if (!application->update(static_cast<float>(deltaTime))) {
                 Logger::logFatal("Game update tick failed!");
                 bIsRunning = false;
             }
@@ -78,13 +83,13 @@ void Engine::run() {
             RenderPacket packet{};
             packet.deltaTime = static_cast<float>(deltaTime);
 
-            if (!engine->render(static_cast<float>(deltaTime), packet)) {
+            if (!application->render(static_cast<float>(deltaTime), packet)) {
                 Logger::logFatal("Render tick failed!");
                 bIsRunning = false;
                 break;
             }
 
-            if (!renderSystem->drawFrame(packet)) {
+            if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->drawFrame(packet)) {
                 Logger::logFatal("Failed to draw frame!");
                 bIsRunning = false;
             }
@@ -112,8 +117,8 @@ void Engine::run() {
 
             //Handle input at the end
             //Must be update -> processInputs or key state wont be tracked correctly
-            inputSystem->update(deltaTime);
-            platform->processInputs();
+            SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->update(deltaTime);
+            SystemManager::getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->processInputs();
 
             //Update last time
             lastTime = currentTime;
@@ -124,11 +129,9 @@ void Engine::run() {
 }
 
 void Engine::resize(const unsigned short newWidth, const unsigned short newHeight) {
-    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->onResize(newWidth, newHeight);
-}
+    application->resize(newWidth, newHeight);
 
-bool Engine::update(float deltaTime) {
-    return true;
+    SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->onResize(newWidth, newHeight);
 }
 
 unsigned int Engine::getWindowAttachmentCount() const {
@@ -153,6 +156,13 @@ Engine::Engine(const GameInstance& instance)
     ComponentRegister<UITextContainer>::registerComponent();
 }
 
+void Engine::destroyApplication() {
+    application->shutdown();
+
+    FF_Memory::ff_free<IApplication>(application, GAME, application->getSize());
+    application = nullptr;
+}
+
 void Engine::quit() {
     Logger::logInfo("User Quit. Shutting Down.\n");
     bIsRunning = false;
@@ -166,6 +176,11 @@ void Engine::initialize() {
 
     Logger::logInfo("Initializing Game");
 
+    if (!application->initialize(plugins, &gameInstance, &engineMetrics)) {
+        Logger::logFatal("Failed to initialize game!");
+        return;
+    }
+
     //Initialize UUID seed
     UUIDUtils::setSeed(101);
 
@@ -174,13 +189,8 @@ void Engine::initialize() {
         return;
     }
 
-    inputSystem = SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT);
-    platform = SystemManager::getSystem<Platform>(SYSTEM_TYPE_PLATFORM);
-    jobSystem = SystemManager::getSystem<JobSystem>(SYSTEM_TYPE_JOB);
-    renderSystem = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
-
     //Setup configs
-    engine->boot();
+    application->boot();
 
     if (!systemManager.registerEngineSystemsPostBoot(gameInstance, plugins)) {
         Logger::logFatal("Failed to register systems post-boot.");
@@ -192,9 +202,8 @@ void Engine::initialize() {
 
 Engine::~Engine() {
     bIsRunning = false;
-    engine = nullptr;
 
-    frameAllocator.shutdown();
+    destroyApplication();
 
     FF_Memory::ff_free_recursive<BitmapFontConfig>(gameInstance.config.fontConfig.bitmapFontConfigs, ARRAY, gameInstance.config.fontConfig.defaultBitmapFontCount);
     FF_Memory::ff_free_recursive<SystemFontConfig>(gameInstance.config.fontConfig.systemFontConfigs, ARRAY, gameInstance.config.fontConfig.defaultSystemFontCount);
@@ -205,8 +214,8 @@ Engine::~Engine() {
     Logger::cleanup();
 }
 
-void Engine::setEngineRef(Engine& derivedEngine) {
-    if (engine != nullptr) return;
+void Engine::setApplication(IApplication* newApplication) {
+    if (application != nullptr) return;
 
-    engine = &derivedEngine;
+    application = newApplication;
 }

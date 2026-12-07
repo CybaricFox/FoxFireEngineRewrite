@@ -1,0 +1,42 @@
+//
+// Created by cmorg on 12/7/2026.
+//
+
+#pragma once
+#include "IPlugin.h"
+#include "Metrics.h"
+#include "src/modules/engine/Memory/DynamicArray.h"
+#include "src/modules/engine/Core/GameInstance.h"
+
+/**
+ *  @file IApplication.h
+ *  @layer 
+ *  @module
+ *  @author CybaricFox
+ *  @brief
+ *  @version 1.0
+ *  @date 12/7/2026
+ *
+ *  @copyright (c) 2026
+ */
+
+class IApplication {
+private:
+    ULong size = 0;
+
+protected:
+    void setSize(const ULong newSize) {size = newSize;}
+
+public:
+    virtual ~IApplication() = default;
+    virtual bool boot() = 0;
+    virtual bool startup() = 0;
+    virtual bool initialize(DynamicArray<PluginLibrary> &, GameInstance *instance, Metrics *metrics) = 0;
+    virtual void shutdown() = 0;
+
+    [[nodiscard]] ULong getSize() const {return size;}
+
+    virtual bool update(float deltaTime) = 0;
+    virtual bool render(float deltaTime, RenderPacket& packet) = 0;
+    virtual bool resize(unsigned short newWidth, unsigned short newHeight) = 0;
+};

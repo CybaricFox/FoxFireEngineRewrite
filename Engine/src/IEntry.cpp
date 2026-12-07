@@ -8,7 +8,6 @@ int main() {
     Engine* engine = nullptr;
 
     createApplication(instance, engine);
-    engine->setEngineRef(*engine);
 
     if (engine != nullptr) {
         engine->initialize();
