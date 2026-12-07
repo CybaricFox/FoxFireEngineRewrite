@@ -91,8 +91,9 @@ public:
      */
     void processInputs() const;
 
-    bool loadLibrary(const String &name, PluginLibrary& outLibrary);
-    bool unloadLibrary(PluginLibrary& library);
+    static bool loadLibrary(const String &name, PluginLibrary& outLibrary);
+
+    static bool unloadLibrary(PluginLibrary& library);
 
     /**
      * @brief Pauses the application

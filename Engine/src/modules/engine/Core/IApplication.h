@@ -23,9 +23,11 @@
 class IApplication {
 private:
     ULong size = 0;
+    ULong stateSize = 0;
 
 protected:
     void setSize(const ULong newSize) {size = newSize;}
+    void setStateSize(const ULong newStateSize) {stateSize = newStateSize;}
 
 public:
     virtual ~IApplication() = default;
@@ -35,6 +37,7 @@ public:
     virtual void shutdown() = 0;
 
     [[nodiscard]] ULong getSize() const {return size;}
+    [[nodiscard]] ULong getStateSize() const {return stateSize;}
 
     virtual bool update(float deltaTime) = 0;
     virtual bool render(float deltaTime, RenderPacket& packet) = 0;

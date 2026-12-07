@@ -12,9 +12,9 @@
 #endif
 
 extern "C" __declspec(dllexport) IPlugin* createPlugin() {
-    return FF_Memory::ff_allocate<VulkanMain>(GAME);
+    return FF_Memory::ff_allocate<VulkanMain>(PLUGIN);
 }
 
 extern "C" __declspec(dllexport) void destroyPlugin(IPlugin* plugin) {
-    FF_Memory::ff_free<VulkanMain>(plugin, GAME);
+    FF_Memory::ff_free<VulkanMain>(plugin, PLUGIN);
 }

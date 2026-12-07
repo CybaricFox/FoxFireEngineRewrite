@@ -1,5 +1,4 @@
 #pragma once
-#include "../../../../../Engine/src/modules/engine/Input/EventSystem.h"
 #include "src/modules/engine/Core/IApplication.h"
 #include "src/modules/engine/Core/Metrics.h"
 #include "src/modules/engine/Core/Consoles/DebugConsole.h"
@@ -49,7 +48,10 @@ private:
     void quit();
 
 public:
-    Application() {setSize(sizeof(Application));}
+    Application() {
+        setSize(sizeof(Application));
+        setStateSize(sizeof(ApplicationState));
+    }
     void shutdown() override;
 
     Event<void> swapTextureEvent{};

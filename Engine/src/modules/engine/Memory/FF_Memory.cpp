@@ -35,6 +35,7 @@ String FF_Memory::getStringFromTag(const unsigned long tag) {
         case 18: return "BITMAP_FONT";
         case 19: return "SYSTEM_FONT";
         case 20: return "ENGINE";
+        case 21: return "PLUGIN";
         default: return " ";
     }
 }

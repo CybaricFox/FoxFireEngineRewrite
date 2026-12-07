@@ -15,6 +15,8 @@
 #include "src/modules/engine/Library/UUID.h"
 #include "src/modules/system/FoxFire_Renders/WorldRenderView.h"
 
+IApplication* Engine::application = nullptr;
+
 void Engine::startup()
 {
     if (bIsInitialized) {
@@ -138,16 +140,13 @@ unsigned int Engine::getWindowAttachmentCount() const {
     return SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->getWindowAttachmentCount();
 }
 
-Engine::Engine(const GameInstance& instance)
+Engine::Engine()
 {
     Platform::setPlatform();
 
     if (!systemManager.initialize()) throw;
 
     Logger::initializeFile(logHandler);
-
-    gameInstance = instance;
-    gameInstance.state = FF_Memory::ff_allocate<BaseApplicationState>(GAME, instance.memoryRequirement);
 
     //Register components
     ComponentRegister<Transform>::registerComponent();
@@ -218,4 +217,8 @@ void Engine::setApplication(IApplication* newApplication) {
     if (application != nullptr) return;
 
     application = newApplication;
+}
+
+void Engine::setGameInstance(const GameInstance &newGameInstance) {
+    gameInstance = newGameInstance;
 }

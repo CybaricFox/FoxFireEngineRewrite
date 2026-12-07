@@ -34,7 +34,7 @@ private:
     /** @brief Handler for the log file */
     FileHandler logHandler{};
 
-    IApplication* application = nullptr;
+    static IApplication* application;
 
     /** @brief Whether the engine is running correctly. */
     bool bIsRunning = false;
@@ -99,18 +99,21 @@ protected:
     }
 
 public:
-    explicit Engine(const GameInstance& instance);
+    explicit Engine();
     ~Engine();
+
+    /**
+     * @brief Initializes systems.
+     */
+    void initialize();
+
+    ULong getApplicationStateSize() {return application->getStateSize();}
 
     /**
      * @brief Sets the engine pointer. Do not call manually.
      * @param newApplication
      * @param newApplication
      */
-    void setApplication(IApplication *newApplication);
-
-    /**
-     * @brief Initializes systems.
-     */
-    void initialize();
+    static void setApplication(IApplication *newApplication);
+    void setGameInstance(const GameInstance& newGameInstance);
 };

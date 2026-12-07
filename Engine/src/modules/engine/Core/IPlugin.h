@@ -36,7 +36,8 @@ struct PluginLibrary {
 
 enum PluginType {
     PLUGIN_TYPE_CUSTOM,
-    PLUGIN_TYPE_RENDER_BACKEND
+    PLUGIN_TYPE_RENDER_BACKEND,
+    PLUGIN_TYPE_APPLICATION
 };
 
 class FOXFIRE_API IPlugin {

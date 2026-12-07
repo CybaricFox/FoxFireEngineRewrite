@@ -44,6 +44,7 @@ enum MemoryTag {
     BITMAP_FONT,
     SYSTEM_FONT,
     ENGINE, //Allocations tied to the Engine
+    PLUGIN, //Allocations for plugins
     MAX_TAGS
 };
 
