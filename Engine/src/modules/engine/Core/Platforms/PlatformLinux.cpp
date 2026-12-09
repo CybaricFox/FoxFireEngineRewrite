@@ -319,22 +319,6 @@ void PlatformLinux::printConsoleError(const char *message, const unsigned char c
     if (color == 0) exit(-1);
 }
 
-bool PlatformLinux::createSurface() {
-    VulkanContext* vulkanContext = &VulkanBackend::vulkanContext;
-
-    VkXcbSurfaceCreateInfoKHR createInfo = {VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR};
-    createInfo.connection = connection;
-    createInfo.window = window;
-
-    if (const VkResult result = vkCreateXcbSurfaceKHR(vulkanContext->getInstance(), &createInfo, vulkanContext->getAllocator(), &surface); result != VK_SUCCESS) {
-        printConsoleError("Failed to create Vulkan surface for linux.", 0);
-        return false;
-    }
-
-    vulkanContext->getSurface() = surface;
-    return true;
-}
-
 double PlatformLinux::getAbsoluteTime() {
     timespec now{};
     clock_gettime(CLOCK_MONOTONIC_RAW, &now);
@@ -767,6 +751,73 @@ bool PlatformLinux::unlockMutex(Mutex &mutex) {
             return false;
         }
     }
+}
+
+bool PlatformLinux::loadLibrary(const String name, PluginLibrary &outContext) {
+    if (name.isEmpty()) return false;
+
+    const String fileName = name + ".so";
+    const String location = "Plugins/" + fileName;
+
+    void* module = dlopen(location.getAsCharString(), RTLD_NOW | RTLD_LOCAL);
+    if (!module) {
+        Logger::logError("Linux failed to load library.");
+        return false;
+    }
+
+    dlerror(); // Clear any previous loader error.
+    const auto createPlugin =
+        reinterpret_cast<CreatePlugin>(dlsym(module, "createPlugin"));
+    const char* error = dlerror();
+
+    dlerror();
+    const auto destroyPlugin =
+        reinterpret_cast<DestroyPlugin>(dlsym(module, "destroyPlugin"));
+    error = error ? error : dlerror();
+
+    if (error || !createPlugin || !destroyPlugin) {
+        dlclose(module);
+        Logger::logError("Linux plugin is missing a required entry point.");
+        return false;
+    }
+
+    auto* plugin = createPlugin();
+    if (!plugin) {
+        dlclose(module);
+        Logger::logError("Linux plugin creation failed.");
+        return false;
+    }
+
+    outContext.plugin = plugin;
+    outContext.destructor = destroyPlugin;
+    outContext.size = sizeof(module);
+    outContext.data = module;
+    outContext.name = name;
+    outContext.fileName = fileName;
+
+    return true;
+}
+
+bool PlatformLinux::unloadLibrary(PluginLibrary &library) {
+    if (library.name.isEmpty() || !library.data) return false;
+
+    if (library.destructor && library.plugin) {
+        library.destructor(library.plugin);
+        library.plugin = nullptr;
+        library.destructor = nullptr;
+    }
+
+    if (dlclose(library.data) != 0) {
+        Logger::logError("Linux failed to unload library.");
+        return false;
+    }
+
+    library.data = nullptr;
+    library.size = 0;
+    library.name.destroy();
+    library.fileName.destroy();
+
+    return true;
 }
 
 #endif

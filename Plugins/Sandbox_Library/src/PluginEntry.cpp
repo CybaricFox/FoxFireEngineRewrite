@@ -12,10 +12,10 @@
     #define PLUGIN_EXPORT __attribute__((visibility("default")))
 #endif
 
-extern "C" __declspec(dllexport) IPlugin* createPlugin() {
+extern "C" PLUGIN_EXPORT IPlugin* createPlugin() {
     return FF_Memory::ff_allocate<SandboxMain>(PLUGIN);
 }
 
-extern "C" __declspec(dllexport) void destroyPlugin(IPlugin* plugin) {
+extern "C" PLUGIN_EXPORT void destroyPlugin(IPlugin* plugin) {
     FF_Memory::ff_free<SandboxMain>(plugin, PLUGIN);
 }

@@ -34,12 +34,10 @@
 #endif
 
 #include <pthread.h>
-#include <errno.h>
 #include <sys/sysinfo.h>
 
 #define VK_USE_PLATFORM_XCB_KHR
 #include <vulkan/vulkan.h>
-#include "src/modules/engine/Renderer/Vulkan/VulkanBackend.h"
 
 class PlatformLinux final : public IPlatformState {
 private:
@@ -62,7 +60,6 @@ private:
 public:
     void printConsoleMessage(const char* message, unsigned char color) override;
     void printConsoleError(const char* message, unsigned char color) override;
-    bool createSurface() override;
     double getAbsoluteTime() override;
     bool processMessages() override;
     void getRequiredExtensions(DynamicArray<const char *> &extensions) override;
@@ -86,6 +83,8 @@ public:
     void destroyMutex(Mutex &mutex) override;
     bool lockMutex(Mutex &mutex) override;
     bool unlockMutex(Mutex &mutex) override;
+    bool loadLibrary(String name, PluginLibrary &outContext) override;
+    bool unloadLibrary(PluginLibrary &library) override;
 };
 
 #endif

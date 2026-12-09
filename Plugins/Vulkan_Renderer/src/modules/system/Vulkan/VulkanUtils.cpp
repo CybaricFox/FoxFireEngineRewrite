@@ -193,4 +193,21 @@ bool VulkanUtils::createShaderModule(VulkanContext &context, const String &name,
 
         return true;
     }
+#elif FOXFIRE_PLATFORM_LINUX == 1
+#include "src/modules/engine/Core/Platforms/PlatformLinux.h"
+#include <vulkan/vulkan_xcb.h>
+    bool VulkanUtils::createSurface(VulkanContext& context) {
+        PlatformLinux& platform = *reinterpret_cast<PlatformLinux *>(&SystemManager::getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->getPlatformState());
+
+        VkXcbSurfaceCreateInfoKHR createInfo = {VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR};
+        createInfo.connection = platform.getConnection();
+        createInfo.window = platform.getWindow();
+
+        if (const VkResult result = vkCreateXcbSurfaceKHR(context.instance, &createInfo, context.allocator, &context.surface); result != VK_SUCCESS) {
+            Logger::logFatal("Failed to create Vulkan surface for linux.");
+            return false;
+        }
+
+        return true;
+    }
 #endif
