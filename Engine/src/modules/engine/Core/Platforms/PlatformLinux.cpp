@@ -301,7 +301,7 @@ void PlatformLinux::printConsoleMessage(const char *message, const unsigned char
         output = message;
     }
 
-    cout << message << endl;
+    cout << output << endl;
 }
 
 void PlatformLinux::printConsoleError(const char *message, const unsigned char color) {
@@ -403,7 +403,7 @@ bool PlatformLinux::processMessages() {
                 const auto *configureEvent = reinterpret_cast<xcb_configure_notify_event_t *>(event);
                 const unsigned short x = configureEvent->width;
                 const unsigned short y = configureEvent->height;
-                EngineEvents::resizeApplication(EngineEventContext{static_cast<short>(x), static_cast<short>(y)});
+                SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->resizeApplication(EngineEventContext{static_cast<short>(x), static_cast<short>(y)});
                 break;
             }
             case XCB_CLIENT_MESSAGE: {
@@ -429,12 +429,12 @@ void PlatformLinux::getRequiredExtensions(DynamicArray<const char *> &extensions
     extensions.push("VK_KHR_xcb_surface");
 }
 
-void PlatformLinux::ff_sleep(unsigned long ms) {
+void PlatformLinux::ff_sleep(const unsigned long ms) {
 #if _POSIX_C_SOURCE >= 199309L
-    struct timespec ts;
-    ts.tv_sec = ms / 1000;
-    ts.tv_nsec = (ms % 1000) * 1000 * 1000;
-    nanosleep(&ts, 0);
+    timespec ts{};
+    ts.tv_sec = static_cast<long>(ms) / 1000;
+    ts.tv_nsec = static_cast<long>(ms % 1000) * 1000 * 1000;
+    nanosleep(&ts, nullptr);
 #else
     if (ms >= 1000) {
         sleep(ms / 1000);
@@ -444,7 +444,7 @@ void PlatformLinux::ff_sleep(unsigned long ms) {
 }
 
 bool PlatformLinux::initialize(const String &applicationName, const int x, const int y, const int width, const int height) {
-    PlatformState::initialize(applicationName, x, y, width, height);
+    IPlatformState::initialize(applicationName, x, y, width, height);
 
     display = XOpenDisplay(nullptr);
     XSetEventQueueOwner(display, XCBOwnsEventQueue);
@@ -545,7 +545,7 @@ bool PlatformLinux::initialize(const String &applicationName, const int x, const
 }
 
 void PlatformLinux::shutdown() {
-    PlatformState::shutdown();
+    IPlatformState::shutdown();
 
     //Turn on repeating keys since this seems to toggle it in the os itself
     XAutoRepeatOn(display);
