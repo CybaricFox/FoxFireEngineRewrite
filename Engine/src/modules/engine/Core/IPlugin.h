@@ -32,6 +32,7 @@ struct PluginLibrary {
     String fileName{};
     IPlugin* plugin = nullptr;
     DestroyPlugin destructor = nullptr;
+    unsigned int watchId = INVALID_ID_U32;
 };
 
 enum PluginType {

@@ -84,6 +84,14 @@ bool Platform::unlockMutex(Mutex &mutex) {
     return platformState->unlockMutex(mutex);
 }
 
+bool Platform::registerFileWatch(const char *path, unsigned int &outId) {
+    return platformState->registerFileWatch(path, outId);
+}
+
+bool Platform::unregisterFileWatch(const unsigned int id) {
+    return platformState->unregisterFileWatch(id);
+}
+
 void Platform::printConsoleMessage(const char* message, const unsigned char color) {
     platformState->printConsoleMessage(message, color);
 }

@@ -131,4 +131,6 @@ public:
     static bool createThread(const ThreadFunction threadFunction, void* params, const bool autoDetach, Thread& outThread) {return platformState->createThread(threadFunction, params, autoDetach, outThread);}
     static void destroyThread(Thread& thread) {platformState->destroyThread(thread);}
     static void pauseThread(Thread& thread, const ULong ms) {platformState->pauseThread(thread, ms);}
+    static bool registerFileWatch(const char* path, unsigned int& outId);
+    static bool unregisterFileWatch(unsigned int id);
 };

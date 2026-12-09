@@ -45,14 +45,7 @@ void SystemManager::shutdown(GameInstance& gameInstance, DynamicArray<PluginLibr
     for (unsigned int i = MAX_SYSTEM_TYPE_COUNT - 1; i > 0; i--) {
         ISystem* system = systems[i];
 
-        if (!system || i == SYSTEM_TYPE_MEMORY || system->getSystemSize() == 0) continue;
-
-        if (i == SYSTEM_TYPE_PLATFORM) {
-            for (PluginLibrary& library : plugins) {
-                getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->unloadLibrary(library);
-            }
-            plugins.shutdown();
-        }
+        if (!system || i == SYSTEM_TYPE_MEMORY || i == SYSTEM_TYPE_PLATFORM || system->getSystemSize() == 0) continue;
 
         system->shutdownSystem();
         std::destroy_at(systems[i]);
@@ -62,6 +55,15 @@ void SystemManager::shutdown(GameInstance& gameInstance, DynamicArray<PluginLibr
     allocater.shutdown();
 
     gameInstance.shutdown();
+
+    for (PluginLibrary& library : plugins) {
+        Platform::unloadLibrary(library);
+    }
+    plugins.shutdown();
+
+    getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->shutdownSystem();
+    std::destroy_at(systems[SYSTEM_TYPE_PLATFORM]);
+    systems[SYSTEM_TYPE_PLATFORM] = nullptr;
 
     Logger::logInfo(FF_Memory::getMemoryUsage());
 

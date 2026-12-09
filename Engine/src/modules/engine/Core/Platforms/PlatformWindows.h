@@ -8,7 +8,6 @@
 #if FOXFIRE_PLATFORM_WINDOWS == 1
 
 #include "windows.h"
-#include "windowsx.h"
 
 /**
  *  @file PlatformWindows.h
@@ -22,14 +21,23 @@
  *  @copyright (c) 2026
  */
 
+struct WindowsFileWatch {
+    unsigned int id = INVALID_ID_U32;
+    String filePath{};
+    FILETIME lastWriteTime{};
+};
+
 class PlatformWindows final : public IPlatformState{
 private:
     HINSTANCE instance{};
     HWND hwnd{};
     double clockFrequency = 0;
     LARGE_INTEGER startTime{};
+    ReusableArray<WindowsFileWatch> watches{};
 
     void setupClock();
+    bool copyFile(const char *source, const char *destination, bool overwrite);
+    void updateWatches();
 
 public:
     static PlatformWindows* self;
@@ -70,6 +78,8 @@ public:
     bool unlockMutex(Mutex &mutex) override;
     bool loadLibrary(String name, PluginLibrary &outLibrary) override;
     bool unloadLibrary(PluginLibrary &library) override;
+    bool registerFileWatch(const char* path, unsigned int& outId) override;
+    bool unregisterFileWatch(unsigned int id) override;
 };
 
 #endif

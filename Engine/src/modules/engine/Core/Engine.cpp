@@ -41,8 +41,6 @@ void Engine::startup()
     bIsInitialized = true;
     bIsRunning = true;
     bIsPaused = false;
-
-    run();
 }
 
 void Engine::run() {
@@ -153,6 +151,9 @@ Engine::Engine()
     ComponentRegister<Mesh>::registerComponent();
     ComponentRegister<Camera>::registerComponent();
     ComponentRegister<UITextContainer>::registerComponent();
+
+    plugins.initialize(1);
+    plugins.emplace(); //Plugin 0 is always the application plugin
 }
 
 void Engine::destroyApplication() {

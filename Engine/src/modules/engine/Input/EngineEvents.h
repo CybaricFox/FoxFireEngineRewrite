@@ -33,6 +33,8 @@ enum EngineEventCode {
     MOUSE_HOVER,
     REFRESH_RENDER_TARGETS,
     FF_VAR_CHANGED,
+    PLATFORM_FILE_WRITTEN,
+    PLATFORM_FILE_DELETED,
     MAX_EVENT
 };
 
@@ -185,17 +187,17 @@ enum Keys {
 struct FOXFIRE_API EngineEventContext {
     //For input events
     /** @brief Mouse x position */
-    short mouseX;
+    short mouseX = 0;
     /** @brief Mouse y position */
-    short mouseY;
+    short mouseY = 0;
     /** @brief Scrollwheel value */
-    char mouseZ;
+    char mouseZ = 0;
     /** @brief Key Pressed/Released */
-    unsigned short key;
+    unsigned short key = MAX_KEYS;
 
     //Custom data
-    int intData;
-    String stringData;
+    int intData = 0;
+    String stringData{};
 };
 
 /**

@@ -99,4 +99,6 @@ public:
     virtual bool unlockMutex(Mutex& mutex) = 0;
     virtual bool loadLibrary(String name, PluginLibrary& outContext) = 0;
     virtual bool unloadLibrary(PluginLibrary &library) = 0;
+    virtual bool registerFileWatch(const char* path, unsigned int& outId) = 0;
+    virtual bool unregisterFileWatch(unsigned int id) = 0;
 };

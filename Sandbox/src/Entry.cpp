@@ -1,6 +1,10 @@
 #include "src/modules/engine/Core/GameInstance.h"
 #include "src/modules/engine/Core/Engine.h"
 
+void watchedFileUpdated(const EngineEventContext &context) {
+    Logger::logInfo("Watched File " + toString(context.intData) + " updated.");
+}
+
 //Function that creates the game on the engine side
 void createApplication(GameInstance& instance, Engine*& engine) {
     instance.config.startingX = 100;
@@ -15,17 +19,16 @@ void createApplication(GameInstance& instance, Engine*& engine) {
 
     engine = new Engine();
 
-    PluginLibrary applicationLibrary{};
-    Platform::loadLibrary("Sandbox_Library", applicationLibrary);
+    Platform::loadLibrary("Sandbox_Library", engine->getApplicationLibrary());
 
-    if (applicationLibrary.plugin->getPluginType() != PLUGIN_TYPE_APPLICATION) {
+    if (engine->getApplicationLibrary().plugin->getPluginType() != PLUGIN_TYPE_APPLICATION) {
         Logger::logFatal("Loaded plugin is not a type of application!");
         delete engine;
         return;
     }
 
     //Reminder: this function sets the engines application pointer.
-    applicationLibrary.plugin->load();
+    engine->getApplicationLibrary().plugin->load();
 
     instance.memoryRequirement = engine->getApplicationStateSize();
     instance.state = FF_Memory::ff_allocate<BaseApplicationState>(GAME, instance.memoryRequirement);

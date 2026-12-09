@@ -72,11 +72,6 @@ protected:
      void startup();
 
     /**
-     * @brief Starts and continues the run loop.
-     */
-
-    void run();
-    /**
      * @brief Resizes the window
      * @param newWidth The new width of the window.
      * @param newHeight The new height of the window.
@@ -108,6 +103,7 @@ public:
     void initialize();
 
     ULong getApplicationStateSize() {return application->getStateSize();}
+    PluginLibrary& getApplicationLibrary() {return plugins[0];}
 
     /**
      * @brief Sets the engine pointer. Do not call manually.
@@ -116,4 +112,9 @@ public:
      */
     static void setApplication(IApplication *newApplication);
     void setGameInstance(const GameInstance& newGameInstance);
+
+    /**
+     * @brief Starts and continues the run loop.
+     */
+    void run();
 };

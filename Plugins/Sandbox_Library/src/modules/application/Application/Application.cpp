@@ -537,7 +537,6 @@ bool Application::update(const float deltaTime) {
 }
 
 bool Application::initialize(DynamicArray<PluginLibrary> &plugins, GameInstance *instance, Metrics *newMetrics) {
-    plugins.initialize(1);
     gameInstance = instance;
     metrics = newMetrics;
 

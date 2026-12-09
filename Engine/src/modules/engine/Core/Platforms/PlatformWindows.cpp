@@ -4,6 +4,8 @@
 
 #include "PlatformWindows.h"
 
+#include <windowsx.h>
+
 #if FOXFIRE_PLATFORM_WINDOWS == 1
 
 PlatformWindows* PlatformWindows::self = nullptr;
@@ -13,6 +15,81 @@ void PlatformWindows::setupClock() {
     QueryPerformanceFrequency(&frequency);
     clockFrequency = 1.0 / static_cast<double>(frequency.QuadPart);
     QueryPerformanceCounter(&startTime);
+}
+
+bool PlatformWindows::copyFile(const char* source, const char* destination, const bool overwrite) {
+    const BOOL result = CopyFileA(source, destination, !overwrite);
+    return result != 0;
+}
+
+bool PlatformWindows::registerFileWatch(const char *path, unsigned int &outId) {
+    outId = INVALID_ID_U32;
+
+    if (!path) {
+        return false;
+    }
+
+    if (!watches.isInitialized()) {
+        watches.initialize(1);
+    }
+
+    WIN32_FIND_DATAA findData{};
+    const HANDLE fileHandle = FindFirstFileA(path, &findData);
+
+    //File not found
+    if (fileHandle == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    if (FindClose(fileHandle) == 0) return false;
+
+    const unsigned int index = watches.assign();
+    WindowsFileWatch& watch = *watches.get(index);
+    watch.id = index;
+    watch.filePath = path;
+    watch.lastWriteTime = findData.ftLastWriteTime;
+    outId = index;
+
+    return true;
+}
+
+bool PlatformWindows::unregisterFileWatch(const unsigned int id) {
+    WindowsFileWatch& watch = *watches.get(id);
+    watch.id = INVALID_ID_U32;
+    watch.filePath.destroy();
+    watch.lastWriteTime = {};
+
+    watches.release(id);
+
+    return true;
+}
+
+void PlatformWindows::updateWatches() {
+    //This is valid since unregister clears the data.
+    for (unsigned int i = 0; i < watches.getAssignedSize(); i++) {
+        WindowsFileWatch* watch = watches.get(i);
+        if (!watch || watch->id == INVALID_ID_U32) continue;
+
+        WIN32_FIND_DATAA findData{};
+        const HANDLE fileHandle = FindFirstFileA(watch->filePath.getAsCharString(), &findData);
+        if (fileHandle == INVALID_HANDLE_VALUE) {
+            //File no longer exists / was deleted
+            EngineEventContext context{};
+            context.intData = i;
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(PLATFORM_FILE_DELETED, context);
+            Logger::logInfo("File watch no longer exists. Id: " + toString(i));
+            unregisterFileWatch(i);
+            continue;
+        }
+        if (!FindClose(fileHandle)) {continue;}
+
+        if (CompareFileTime(&findData.ftLastWriteTime, &watch->lastWriteTime) != 0) {
+            EngineEventContext context{};
+            context.intData = i;
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(PLATFORM_FILE_WRITTEN, context);
+            watch->lastWriteTime = findData.ftLastWriteTime;
+        }
+    }
 }
 
 LRESULT CALLBACK win32ProcessMessage(HWND hwnd, unsigned int msg, WPARAM wParam, LPARAM lParam) {
@@ -247,6 +324,11 @@ void PlatformWindows::shutdown() {
         hwnd = nullptr;
     }
 
+    for (WindowsFileWatch& watch : watches.getData()) {
+        watch.filePath.destroy();
+    }
+    watches.shutdown();
+
     IPlatformState::shutdown();
 
     self = nullptr;
@@ -258,6 +340,8 @@ bool PlatformWindows::processMessages() {
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
+
+    updateWatches();
 
     return true;
 }
