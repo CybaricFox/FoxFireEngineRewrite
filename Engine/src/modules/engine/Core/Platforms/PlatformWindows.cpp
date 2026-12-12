@@ -17,9 +17,23 @@ void PlatformWindows::setupClock() {
     QueryPerformanceCounter(&startTime);
 }
 
-bool PlatformWindows::copyFile(const char* source, const char* destination, const bool overwrite) {
-    const BOOL result = CopyFileA(source, destination, !overwrite);
-    return result != 0;
+PlatformErrorCode PlatformWindows::copyFile(const char* source, const char* destination, const bool overwrite) {
+    if (!CopyFileA(source, destination, !overwrite)) {
+        const DWORD err = GetLastError();
+        if (err == ERROR_FILE_NOT_FOUND) {
+            Logger::logError("Windows failed to find file: " + String(source));
+            return PLATFORM_ERROR_FILE_NOT_FOUND;
+        }
+        if (err == ERROR_SHARING_VIOLATION) {
+            Logger::logError("Windows cannot copy file " + String(source) + " because it is in use by another program.");
+            return PLATFORM_ERROR_FILE_LOCKED;
+        }
+
+        Logger::logError("Windows failed to copy file: " + String(source) + " Reason: " + String(err));
+        return PLATFORM_ERROR_UNKNOWN;
+    }
+
+    return PLATFORM_NO_ERROR;
 }
 
 bool PlatformWindows::registerFileWatch(const char *path, unsigned int &outId) {
@@ -90,6 +104,7 @@ void PlatformWindows::updateWatches() {
         if (CompareFileTime(&findData.ftLastWriteTime, &watch->lastWriteTime) != 0) {
             EngineEventContext context{};
             context.intData = i;
+            ff_sleep(1000);
             SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(PLATFORM_FILE_WRITTEN, context);
             watch->lastWriteTime = findData.ftLastWriteTime;
         }
@@ -478,13 +493,19 @@ bool PlatformWindows::unlockMutex(Mutex &mutex) {
 bool PlatformWindows::loadLibrary(const String name, PluginLibrary& outLibrary) {
     if (name.isEmpty()) return false;
 
-    ff_sleep(1000);
-
     const String location = "Plugins/" + name;
     const String tempLocation = "Plugins/Temp/" + name + "_temp";
 
-    if (!copyFile((location + ".dll").getAsCharString(), (tempLocation + ".dll").getAsCharString(), true)) {
-        Logger::logError("Failed to copy plugin " + location + " as a temporary file.");
+    PlatformErrorCode code = PLATFORM_ERROR_FILE_LOCKED;
+    while (code == PLATFORM_ERROR_FILE_LOCKED) {
+        code = copyFile((location + ".dll").getAsCharString(), (tempLocation + ".dll").getAsCharString(), true);
+        if (code == PLATFORM_ERROR_FILE_LOCKED) {
+            ff_sleep(100);
+        }
+    }
+
+    if (code != PLATFORM_NO_ERROR) {
+        Logger::logError("Failed to copy library " + name + ".");
         return false;
     }
 

@@ -135,5 +135,5 @@ public:
     static void pauseThread(Thread& thread, const ULong ms) {platformState->pauseThread(thread, ms);}
     static bool registerFileWatch(const char* path, unsigned int& outId);
     static bool unregisterFileWatch(unsigned int id);
-    static bool copyFile(const char* source, const char* destination, bool overwrite);
+    static PlatformErrorCode copyFile(const char *source, const char *destination, bool overwrite);
 };

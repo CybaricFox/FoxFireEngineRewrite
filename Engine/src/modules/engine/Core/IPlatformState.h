@@ -7,6 +7,13 @@
 #include "src/modules/engine/Threads/Mutex.h"
 #include "src/modules/engine/Threads/Thread.h"
 
+enum PlatformErrorCode {
+    PLATFORM_NO_ERROR = 0,
+    PLATFORM_ERROR_UNKNOWN = 1,
+    PLATFORM_ERROR_FILE_NOT_FOUND = 2,
+    PLATFORM_ERROR_FILE_LOCKED = 3
+};
+
 struct KeyState {
     Buttons button;
     Keys key;
@@ -103,5 +110,5 @@ public:
     virtual bool unloadLibrary(PluginLibrary &library) = 0;
     virtual bool registerFileWatch(const char* path, unsigned int& outId) = 0;
     virtual bool unregisterFileWatch(unsigned int id) = 0;
-    virtual bool copyFile(const char* source, const char* destination, bool overwrite) = 0;
+    virtual PlatformErrorCode copyFile(const char* source, const char* destination, bool overwrite) = 0;
 };

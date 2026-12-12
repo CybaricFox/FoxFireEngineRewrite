@@ -96,7 +96,7 @@ bool Platform::unregisterFileWatch(const unsigned int id) {
     return platformState->unregisterFileWatch(id);
 }
 
-bool Platform::copyFile(const char *source, const char *destination, const bool overwrite) {
+PlatformErrorCode Platform::copyFile(const char *source, const char *destination, const bool overwrite) {
     return platformState->copyFile(source, destination, overwrite);
 }
 
