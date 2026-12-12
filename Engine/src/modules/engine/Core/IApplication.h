@@ -26,6 +26,8 @@ private:
     ULong stateSize = 0;
 
 protected:
+    GameInstance* gameInstance = nullptr;
+    Metrics* metrics = nullptr;
     void setSize(const ULong newSize) {size = newSize;}
     void setStateSize(const ULong newStateSize) {stateSize = newStateSize;}
 
@@ -35,9 +37,21 @@ public:
     virtual bool startup() = 0;
     virtual bool initialize(DynamicArray<PluginLibrary> &, GameInstance *instance, Metrics *metrics) = 0;
     virtual void shutdown() = 0;
+    /**
+     * @brief Called before the application is reloaded. Essentially a shutdown.
+     */
+    virtual void reloadStart() = 0;
+
+    /**
+     * @brief Called after the application has reloaded. Essentially an initialize.
+     */
+    virtual void reloadFinish() = 0;
 
     [[nodiscard]] ULong getSize() const {return size;}
     [[nodiscard]] ULong getStateSize() const {return stateSize;}
+
+    void setGameInstance(GameInstance* instance) {gameInstance = instance;}
+    void setMetrics(Metrics* newMetrics) {metrics = newMetrics;}
 
     virtual bool update(float deltaTime) = 0;
     virtual bool render(float deltaTime, RenderPacket& packet) = 0;

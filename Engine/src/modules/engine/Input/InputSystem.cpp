@@ -44,6 +44,13 @@ void InputSystem::pushKeymap(Keymap* map) {
 }
 
 void InputSystem::pullKeymap() {
+    if (keymaps.getSize() == 1) {
+        keymaps.getData()[0]->destroy();
+        FF_Memory::ff_free<Keymap>(keymaps.getData()[0], GAME);
+        keymaps.pull();
+        return;
+    }
+
     if (!keymaps.pull()) {
         Logger::logError("Failed to pull keymap");
     }

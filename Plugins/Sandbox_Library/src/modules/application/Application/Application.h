@@ -36,16 +36,14 @@ class Application final : public IApplication {
 private:
     ApplicationFrameData frameData{};
     bool bModelsLoaded = false;
-    GameInstance* gameInstance = nullptr;
     LinearAllocator frameAllocator{};
-    Metrics* metrics = nullptr;
 
     void loadModels();
     bool configureRenderViews();
     void toggleVsync() const;
     void onVsyncChanged(const String &name) const;
     void vsyncCommand() const;
-    void quit();
+    void createBasicKeymap();
 
 public:
     Application() {
@@ -61,6 +59,9 @@ public:
     bool update(float deltaTime) override;
 
     bool initialize(DynamicArray<PluginLibrary> &plugins, GameInstance* instance, Metrics* newMetrics) override;
+
+    void reloadStart() override;
+    void reloadFinish() override;
 
     bool boot() override;
 

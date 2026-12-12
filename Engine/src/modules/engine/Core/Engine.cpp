@@ -16,6 +16,7 @@
 #include "src/modules/system/FoxFire_Renders/WorldRenderView.h"
 
 IApplication* Engine::application = nullptr;
+Engine* Engine::instance = nullptr;
 
 void Engine::startup()
 {
@@ -140,6 +141,8 @@ unsigned int Engine::getWindowAttachmentCount() const {
 
 Engine::Engine()
 {
+    instance = this;
+
     Platform::setPlatform();
 
     if (!systemManager.initialize()) throw;
@@ -215,7 +218,11 @@ Engine::~Engine() {
 }
 
 void Engine::setApplication(IApplication* newApplication) {
-    if (application != nullptr) return;
+    //For hot reloading
+    if (application) {
+        newApplication->setGameInstance(&instance->gameInstance);
+        newApplication->setMetrics(&instance->engineMetrics);
+    }
 
     application = newApplication;
 }

@@ -1,8 +1,29 @@
+#include "../../Plugins/Sandbox_Library/src/modules/application/Application/Application.h"
 #include "src/modules/engine/Core/GameInstance.h"
 #include "src/modules/engine/Core/Engine.h"
 
 void watchedFileUpdated(const EngineEventContext &context) {
-    Logger::logInfo("Watched File " + toString(context.intData) + " updated.");
+    if (context.intData == Engine::getApplicationLibrary().watchId) {
+        Logger::logInfo("Hot reloading application.");
+
+        Engine::getApplication()->reloadStart();
+
+        FF_Memory::ff_free<IApplication>(Engine::getApplication(), GAME, Engine::getApplication()->getSize());
+
+        if (!Platform::unloadLibrary(Engine::getApplicationLibrary())) {
+            Logger::logError("Failed to unload application library.");
+            return;
+        }
+
+        if (!Platform::loadLibrary("Sandbox_Library", Engine::getApplicationLibrary())) {
+            Logger::logFatal("Failed to reload Sandbox_Library.");
+            return;
+        }
+
+        Engine::getApplicationLibrary().plugin->load();
+
+        Engine::getApplication()->reloadFinish();
+    }
 }
 
 //Function that creates the game on the engine side
@@ -19,18 +40,24 @@ void createApplication(GameInstance& instance, Engine*& engine) {
 
     engine = new Engine();
 
-    Platform::loadLibrary("Sandbox_Library", engine->getApplicationLibrary());
+    Platform::loadLibrary("Sandbox_Library", Engine::getApplicationLibrary());
 
-    if (engine->getApplicationLibrary().plugin->getPluginType() != PLUGIN_TYPE_APPLICATION) {
+    const String fileName = "Plugins/" + Engine::getApplicationLibrary().name + Platform::getLibraryExtension();
+    if (!Platform::registerFileWatch(fileName.getAsCharString(), Engine::getApplicationLibrary().watchId)) {
+        delete engine;
+        return;
+    }
+
+    if (Engine::getApplicationLibrary().plugin->getPluginType() != PLUGIN_TYPE_APPLICATION) {
         Logger::logFatal("Loaded plugin is not a type of application!");
         delete engine;
         return;
     }
 
     //Reminder: this function sets the engines application pointer.
-    engine->getApplicationLibrary().plugin->load();
+    Engine::getApplicationLibrary().plugin->load();
 
-    instance.memoryRequirement = engine->getApplicationStateSize();
+    instance.memoryRequirement = Engine::getApplicationStateSize();
     instance.state = FF_Memory::ff_allocate<BaseApplicationState>(GAME, instance.memoryRequirement);
 
     engine->setGameInstance(instance);

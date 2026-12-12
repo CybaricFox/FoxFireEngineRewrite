@@ -14,9 +14,6 @@ int main() {
         engine->initialize();
 
         SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(PLATFORM_FILE_WRITTEN, watchedFileUpdated, "static.WatchFile");
-        if (!Platform::registerFileWatch("Assets/Test.txt", engine->getApplicationLibrary().watchId)) {
-            return -1;
-        }
 
         engine->run();
     }

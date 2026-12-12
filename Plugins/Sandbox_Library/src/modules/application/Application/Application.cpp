@@ -172,8 +172,120 @@ void Application::vsyncCommand() const {
     SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->executeCommand("set_int vsync " + toString(value));
 }
 
-void Application::quit() {
-    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(QUIT, {});
+void Application::createBasicKeymap() {
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
+
+    auto basicKeymap = FF_Memory::ff_allocate<Keymap>(GAME);
+
+    KeymapCallback mCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Logger::logDebug(FF_Memory::getMemoryUsage());
+        Logger::logDebug("Allocations: " + toString(state.allocationCount) + ". " + toString(static_cast<long>(state.allocationCount) - static_cast<long>(state.previousAllocationCount)) + " this frame.");
+    };
+    KeymapCallback leftCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::adjustYaw(camera, 1.0f * state.deltaTime);
+    };
+    KeymapCallback rightCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::adjustYaw(camera, -1.0f * state.deltaTime);
+    };
+    KeymapCallback upCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::adjustPitch(camera, 1.0f * state.deltaTime);
+    };
+    KeymapCallback downCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::adjustPitch(camera, -1.0f * state.deltaTime);
+    };
+    KeymapCallback wCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::moveForward(camera, moveSpeed * state.deltaTime);
+    };
+    KeymapCallback aCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::moveLeft(camera, moveSpeed * state.deltaTime);
+    };
+    KeymapCallback dCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::moveRight(camera, moveSpeed * state.deltaTime);
+    };
+    KeymapCallback sCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::moveBackward(camera, moveSpeed * state.deltaTime);
+    };
+    KeymapCallback spaceCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::moveUp(camera, moveSpeed * state.deltaTime);
+    };
+    KeymapCallback shiftCallback = []KeymapLambda{
+        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
+        CameraUtils::moveDown(camera, moveSpeed * state.deltaTime);
+    };
+
+    basicKeymap->addBinding(KEY_M, KEYMAP_BIND_PRESS, 0, gameInstance->state, mCallback, "Game.LogAllocations");
+    basicKeymap->addBinding(KEY_LEFT, KEYMAP_BIND_HOLD, 0, gameInstance->state, leftCallback, "Game.TurnLeft");
+    basicKeymap->addBinding(KEY_RIGHT, KEYMAP_BIND_HOLD, 0, gameInstance->state, rightCallback, "Game.TurnRight");
+    basicKeymap->addBinding(KEY_UP, KEYMAP_BIND_HOLD, 0, gameInstance->state, upCallback, "Game.TurnUp");
+    basicKeymap->addBinding(KEY_DOWN, KEYMAP_BIND_HOLD, 0, gameInstance->state, downCallback, "Game.TurnDown");
+    basicKeymap->addBinding(KEY_W, KEYMAP_BIND_HOLD, 0, gameInstance->state, wCallback, "Game.MoveForward");
+    basicKeymap->addBinding(KEY_A, KEYMAP_BIND_HOLD, 0, gameInstance->state, aCallback, "Game.MoveLeft");
+    basicKeymap->addBinding(KEY_S, KEYMAP_BIND_HOLD, 0, gameInstance->state, sCallback, "Game.MoveBackward");
+    basicKeymap->addBinding(KEY_D, KEYMAP_BIND_HOLD, 0, gameInstance->state, dCallback, "Game.MoveRight");
+    basicKeymap->addBinding(KEY_SPACE, KEYMAP_BIND_HOLD, 0, gameInstance->state, spaceCallback, "Game.MoveUp");
+    basicKeymap->addBinding(KEY_LSHIFT, KEYMAP_BIND_HOLD, KEYMAP_MODIFIER_SHIFT, gameInstance->state, shiftCallback, "Game.MoveDown");
+    basicKeymap->addBinding(KEY_ESCAPE, KEYMAP_BIND_PRESS, 0, nullptr, []KeymapLambda{SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(QUIT);}, "Game.Quit");
+    basicKeymap->addBinding(KEY_1, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{swapTextureEvent.call();}, "Game.SwapTextures");
+    basicKeymap->addBinding(KEY_2, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{loadModelsEvent.call();}, "Game.LoadModels");
+    basicKeymap->addBinding(KEY_4, KEYMAP_BIND_PRESS, 0, nullptr, [&state]KeymapLambda{state.debugConsole.setVisibility(!state.debugConsole.isVisible());}, "Game.DebugVisibility");
+
+    SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pushKeymap(basicKeymap);
+}
+
+void Application::reloadStart() {
+    frameData.worldGeometries->shutdown();
+    FF_Memory::ff_free<DynamicArray<GeometryRenderData>>(frameData.worldGeometries, DYNAMIC_ARRAY);
+
+    frameAllocator.shutdown();
+
+    loadModelsEvent.destroyEvent();
+    swapTextureEvent.destroyEvent();
+
+    SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pullKeymap();
+
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->unsubscribe(FF_VAR_CHANGED, "Game.Vsync");
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->removeCommand("vsync");
+}
+
+void Application::reloadFinish() {
+    frameData.worldGeometries = FF_Memory::ff_allocate<DynamicArray<GeometryRenderData>>(DYNAMIC_ARRAY);
+    frameData.worldGeometries->initialize(512);
+
+    frameAllocator.initialize(MEBIBYTES(64));
+
+    //Register events
+    swapTextureEvent.registerEvent();
+    loadModelsEvent.registerEvent();
+
+    loadModelsEvent.subscribe([this](){loadModels();});
+
+    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(FF_VAR_CHANGED, [this](const EngineEventContext& context){onVsyncChanged(context.stringData);}, "Game.Vsync");
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("vsync", 0, [this](ConsoleCommandContext context){vsyncCommand();});
+
+    WorldRenderView& worldRenderView = *reinterpret_cast<WorldRenderView *>(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"));
+    worldRenderView.subToEvent(swapTextureEvent);
+
+    createBasicKeymap();
 }
 
 void Application::shutdown() {
@@ -192,13 +304,9 @@ void Application::shutdown() {
 bool Application::startup() {
     ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
 
-    state.debugConsole.load();
-    SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(FF_VAR_CHANGED, [this](const EngineEventContext& context){onVsyncChanged(context.stringData);}, "Game.Vsync");
-    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("vsync", 0, [this](ConsoleCommandContext context){vsyncCommand();});
+    reloadFinish();
 
-    //Register events
-    swapTextureEvent.registerEvent();
-    loadModelsEvent.registerEvent();
+    state.debugConsole.load();
 
     //Assign the camera
     state.worldCamera = SystemManager::getSystem<CameraSystem>(SYSTEM_TYPE_CAMERA)->getDefaultCamera();
@@ -312,94 +420,7 @@ bool Application::startup() {
     ui1Mesh.geometries[0] = &SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(configUI, true);
     ui1Mesh.generation = 0;
 
-    //Setup events
-    WorldRenderView& worldRenderView = *reinterpret_cast<WorldRenderView *>(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"));
-    worldRenderView.subToEvent(swapTextureEvent);
-
-    //Setup keymaps
-    auto basicKeymap = FF_Memory::ff_allocate<Keymap>(GAME);
-
-    KeymapCallback mCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Logger::logDebug(FF_Memory::getMemoryUsage());
-        Logger::logDebug("Allocations: " + toString(state.allocationCount) + ". " + toString(static_cast<long>(state.allocationCount) - static_cast<long>(state.previousAllocationCount)) + " this frame.");
-    };
-    KeymapCallback leftCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::adjustYaw(camera, 1.0f * state.deltaTime);
-    };
-    KeymapCallback rightCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::adjustYaw(camera, -1.0f * state.deltaTime);
-    };
-    KeymapCallback upCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::adjustPitch(camera, 1.0f * state.deltaTime);
-    };
-    KeymapCallback downCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::adjustPitch(camera, -1.0f * state.deltaTime);
-    };
-    KeymapCallback wCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveForward(camera, moveSpeed * state.deltaTime);
-    };
-    KeymapCallback aCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveLeft(camera, moveSpeed * state.deltaTime);
-    };
-    KeymapCallback dCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveRight(camera, moveSpeed * state.deltaTime);
-    };
-    KeymapCallback sCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveBackward(camera, moveSpeed * state.deltaTime);
-    };
-    KeymapCallback spaceCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveUp(camera, moveSpeed * state.deltaTime);
-    };
-    KeymapCallback shiftCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveDown(camera, moveSpeed * state.deltaTime);
-    };
-
-    basicKeymap->addBinding(KEY_M, KEYMAP_BIND_PRESS, 0, gameInstance->state, mCallback, "Game.LogAllocations");
-    basicKeymap->addBinding(KEY_LEFT, KEYMAP_BIND_HOLD, 0, gameInstance->state, leftCallback, "Game.TurnLeft");
-    basicKeymap->addBinding(KEY_RIGHT, KEYMAP_BIND_HOLD, 0, gameInstance->state, rightCallback, "Game.TurnRight");
-    basicKeymap->addBinding(KEY_UP, KEYMAP_BIND_HOLD, 0, gameInstance->state, upCallback, "Game.TurnUp");
-    basicKeymap->addBinding(KEY_DOWN, KEYMAP_BIND_HOLD, 0, gameInstance->state, downCallback, "Game.TurnDown");
-    basicKeymap->addBinding(KEY_W, KEYMAP_BIND_HOLD, 0, gameInstance->state, wCallback, "Game.MoveForward");
-    basicKeymap->addBinding(KEY_A, KEYMAP_BIND_HOLD, 0, gameInstance->state, aCallback, "Game.MoveLeft");
-    basicKeymap->addBinding(KEY_S, KEYMAP_BIND_HOLD, 0, gameInstance->state, sCallback, "Game.MoveBackward");
-    basicKeymap->addBinding(KEY_D, KEYMAP_BIND_HOLD, 0, gameInstance->state, dCallback, "Game.MoveRight");
-    basicKeymap->addBinding(KEY_SPACE, KEYMAP_BIND_HOLD, 0, gameInstance->state, spaceCallback, "Game.MoveUp");
-    basicKeymap->addBinding(KEY_LSHIFT, KEYMAP_BIND_HOLD, KEYMAP_MODIFIER_SHIFT, gameInstance->state, shiftCallback, "Game.MoveDown");
-    basicKeymap->addBinding(KEY_ESCAPE, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{quit();}, "Game.Quit");
-    basicKeymap->addBinding(KEY_1, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{swapTextureEvent.call();}, "Game.SwapTextures");
-    basicKeymap->addBinding(KEY_2, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{loadModelsEvent.call();}, "Game.LoadModels");
-    basicKeymap->addBinding(KEY_4, KEYMAP_BIND_PRESS, 0, nullptr, [&state]KeymapLambda{state.debugConsole.setVisibility(!state.debugConsole.isVisible());}, "Game.DebugVisibility");
-
-    SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pushKeymap(basicKeymap);
-
-    loadModelsEvent.subscribe([this](){loadModels();});
-
-    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("exit", 0, [this](ConsoleCommandContext context){quit();});
-
-    //Create the dynamic array for world geometries here and reuse the allocation every frame rather than destroying it.
-    frameData.worldGeometries = FF_Memory::ff_allocate<DynamicArray<GeometryRenderData>>(DYNAMIC_ARRAY);
-    frameData.worldGeometries->initialize(512);
+    SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("exit", 0, [](ConsoleCommandContext context){SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(QUIT);});
 
     return true;
 }
@@ -554,8 +575,6 @@ bool Application::initialize(DynamicArray<PluginLibrary> &plugins, GameInstance 
 }
 
 bool Application::boot() {
-    frameAllocator.initialize(MEBIBYTES(64));
-
     ApplicationState& state = *(reinterpret_cast<ApplicationState *>(gameInstance->state));
 
     state.debugConsole.initialize();

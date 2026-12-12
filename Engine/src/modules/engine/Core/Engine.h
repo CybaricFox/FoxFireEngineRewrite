@@ -29,6 +29,8 @@
  */
 class FOXFIRE_API Engine final {
 private:
+    static Engine* instance;
+
     SystemManager systemManager{};
 
     /** @brief Handler for the log file */
@@ -102,8 +104,9 @@ public:
      */
     void initialize();
 
-    ULong getApplicationStateSize() {return application->getStateSize();}
-    PluginLibrary& getApplicationLibrary() {return plugins[0];}
+    static ULong getApplicationStateSize() {return application->getStateSize();}
+    static PluginLibrary& getApplicationLibrary() {return instance->plugins[0];}
+    static IApplication* getApplication() {return application;}
 
     /**
      * @brief Sets the engine pointer. Do not call manually.

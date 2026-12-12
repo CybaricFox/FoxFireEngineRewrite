@@ -64,3 +64,11 @@ void EngineEvents::callEvent(const EngineEventCode code, const EngineEventContex
         }
     }
 }
+
+void EngineEvents::callEvent(const EngineEventCode code) {
+    for (const auto& event = subscribers[code]; const EngineEventCallback& callback : event) {
+        if (callback.expectedKey == MAX_KEYS) {
+            callback.function({});
+        }
+    }
+}

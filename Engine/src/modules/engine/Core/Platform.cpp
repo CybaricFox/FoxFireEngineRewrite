@@ -56,6 +56,10 @@ void Platform::getRequiredExtensions(DynamicArray<const char*>& extensions) {
     platformState->getRequiredExtensions(extensions);
 }
 
+const char * Platform::getLibraryExtension() {
+    return platformState->getLibraryExtension();
+}
+
 void* Platform::platform_allocate(const unsigned long size, bool align) {
     return platformState->allocate(size, align);
 }
@@ -90,6 +94,10 @@ bool Platform::registerFileWatch(const char *path, unsigned int &outId) {
 
 bool Platform::unregisterFileWatch(const unsigned int id) {
     return platformState->unregisterFileWatch(id);
+}
+
+bool Platform::copyFile(const char *source, const char *destination, const bool overwrite) {
+    return platformState->copyFile(source, destination, overwrite);
 }
 
 void Platform::printConsoleMessage(const char* message, const unsigned char color) {

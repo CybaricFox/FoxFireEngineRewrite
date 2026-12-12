@@ -64,6 +64,10 @@ bool PlatformWindows::unregisterFileWatch(const unsigned int id) {
     return true;
 }
 
+const char * PlatformWindows::getLibraryExtension() {
+    return ".dll";
+}
+
 void PlatformWindows::updateWatches() {
     //This is valid since unregister clears the data.
     for (unsigned int i = 0; i < watches.getAssignedSize(); i++) {
@@ -474,20 +478,35 @@ bool PlatformWindows::unlockMutex(Mutex &mutex) {
 bool PlatformWindows::loadLibrary(const String name, PluginLibrary& outLibrary) {
     if (name.isEmpty()) return false;
 
+    ff_sleep(1000);
+
     const String location = "Plugins/" + name;
-    const HMODULE module = LoadLibraryA(location.getAsCharString());
-    if (!module) return false;
+    const String tempLocation = "Plugins/Temp/" + name + "_temp";
+
+    if (!copyFile((location + ".dll").getAsCharString(), (tempLocation + ".dll").getAsCharString(), true)) {
+        Logger::logError("Failed to copy plugin " + location + " as a temporary file.");
+        return false;
+    }
+
+    const HMODULE module = LoadLibraryA(tempLocation.getAsCharString());
+    if (!module) {
+        Logger::logError("Windows Failed to load library.");
+        return false;
+    };
 
     const auto createPlugin = reinterpret_cast<CreatePlugin>(GetProcAddress(module, "createPlugin"));
 
-    if (!createPlugin) return false;
+    if (!createPlugin) {
+        Logger::logError("Windows Failed to get library process address.");
+        return false;
+    }
 
     outLibrary.plugin = createPlugin();
     outLibrary.destructor = reinterpret_cast<DestroyPlugin>(GetProcAddress(module, "destroyPlugin"));
     outLibrary.size = sizeof(HMODULE);
     outLibrary.data = module;
     outLibrary.name = name;
-    outLibrary.fileName = name + ".dll";
+    outLibrary.fileName = name + "_temp.dll";
 
     return true;
 }

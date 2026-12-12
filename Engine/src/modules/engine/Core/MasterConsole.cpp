@@ -74,6 +74,23 @@ bool MasterConsole::registerCommand(const String &name, const unsigned char argu
     return true;
 }
 
+void MasterConsole::removeCommand(const String &name) {
+    if (name.isEmpty()) {
+        Logger::logError("Command name cannot be empty!");
+        return;
+    }
+
+    for (unsigned int i = 0; i < commands.getLength(); i++) {
+        if (name == commands[i].name) {
+            commands[i].name.destroy();
+            commands.pop(i);
+            return;
+        }
+    }
+
+    Logger::logError("Command " + name + " does not exist!");
+}
+
 bool MasterConsole::executeCommand(String commandLine) {
     if (commandLine.isEmpty()) return false;
 

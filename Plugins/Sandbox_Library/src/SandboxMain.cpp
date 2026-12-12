@@ -15,5 +15,5 @@ void SandboxMain::load() {
     Logger::logDebug("Loading Application Plugin");
     auto* application = FF_Memory::ff_allocate<Application>(GAME);
     Engine::setApplication(application);
-    Logger::logDebug("pplication Plugin Loaded Successfully!");
+    Logger::logDebug("Application Plugin Loaded Successfully!");
 }

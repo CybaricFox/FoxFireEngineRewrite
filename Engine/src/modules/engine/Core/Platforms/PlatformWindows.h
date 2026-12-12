@@ -36,7 +36,6 @@ private:
     ReusableArray<WindowsFileWatch> watches{};
 
     void setupClock();
-    bool copyFile(const char *source, const char *destination, bool overwrite);
     void updateWatches();
 
 public:
@@ -80,6 +79,8 @@ public:
     bool unloadLibrary(PluginLibrary &library) override;
     bool registerFileWatch(const char* path, unsigned int& outId) override;
     bool unregisterFileWatch(unsigned int id) override;
+    const char * getLibraryExtension() override;
+    bool copyFile(const char *source, const char *destination, bool overwrite) override;
 };
 
 #endif

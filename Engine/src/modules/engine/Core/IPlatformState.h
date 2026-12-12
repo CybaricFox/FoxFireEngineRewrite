@@ -65,6 +65,8 @@ public:
         mouseInputs.shutdown();
     }
 
+    virtual const char* getLibraryExtension() = 0;
+
     /**
      * @brief Prints a message to console.
      * @param message The message to print
@@ -101,4 +103,5 @@ public:
     virtual bool unloadLibrary(PluginLibrary &library) = 0;
     virtual bool registerFileWatch(const char* path, unsigned int& outId) = 0;
     virtual bool unregisterFileWatch(unsigned int id) = 0;
+    virtual bool copyFile(const char* source, const char* destination, bool overwrite) = 0;
 };

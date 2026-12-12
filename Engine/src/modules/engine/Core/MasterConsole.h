@@ -57,5 +57,6 @@ public:
     void registerConsole(IConsole* console);
     void writeLine(LogLevel level, const String &message);
     bool registerCommand(const String &name, unsigned char argumentCount, const std::function<void(ConsoleCommandContext)> &function);
+    void removeCommand(const String &name);
     bool executeCommand(String commandLine);
 };

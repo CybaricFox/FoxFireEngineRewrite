@@ -74,6 +74,8 @@ public:
      */
     [[nodiscard]] IPlatformState& getPlatformState() const {return *platformState;}
 
+    static const char* getLibraryExtension();
+
     /**
      * @brief Obtains the number of logical processor cores.
      * @return
@@ -133,4 +135,5 @@ public:
     static void pauseThread(Thread& thread, const ULong ms) {platformState->pauseThread(thread, ms);}
     static bool registerFileWatch(const char* path, unsigned int& outId);
     static bool unregisterFileWatch(unsigned int id);
+    static bool copyFile(const char* source, const char* destination, bool overwrite);
 };

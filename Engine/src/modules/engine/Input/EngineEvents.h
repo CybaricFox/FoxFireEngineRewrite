@@ -261,6 +261,7 @@ public:
      * @param context Input context to pass to the function.
      */
     void callEvent(EngineEventCode code, const EngineEventContext &context);
+    void callEvent(EngineEventCode code);
 };
 
 
