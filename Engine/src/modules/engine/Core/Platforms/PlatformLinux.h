@@ -39,6 +39,12 @@
 #define VK_USE_PLATFORM_XCB_KHR
 #include <vulkan/vulkan.h>
 
+struct LinuxFileWatch {
+    unsigned int id = INVALID_ID_U32;
+    String filePath{};
+    long lastWriteTime = 0;
+};
+
 class PlatformLinux final : public IPlatformState {
 private:
     Display* display = nullptr;
@@ -48,16 +54,21 @@ private:
     xcb_atom_t wm_protocols{};
     xcb_atom_t wm_delete_win{};
     VkSurfaceKHR surface{};
+    ReusableArray<LinuxFileWatch> watches{};
+
+    Keys translateKeycode(unsigned int keyCode);
+    const char* getLibraryPrefix();
+    void updateWatches();
+    PlatformErrorCode closeHandles(const char *sourceFile, const char *destinationFile, int sourceFD, int destinationFD, PlatformErrorCode code);
 
 public:
     explicit PlatformLinux()
         : IPlatformState(sizeof(PlatformLinux)) {
     }
 
-private:
-    Keys translateKeycode(unsigned int keyCode);
+    [[nodiscard]] xcb_connection_t* getConnection() const {return connection;}
+    xcb_window_t& getWindow() {return window;}
 
-public:
     void printConsoleMessage(const char* message, unsigned char color) override;
     void printConsoleError(const char* message, unsigned char color) override;
     double getAbsoluteTime() override;
@@ -85,6 +96,10 @@ public:
     bool unlockMutex(Mutex &mutex) override;
     bool loadLibrary(String name, PluginLibrary &outContext) override;
     bool unloadLibrary(PluginLibrary &library) override;
+    const char * getLibraryExtension() override;
+    bool registerFileWatch(const char *path, unsigned &outId) override;
+    bool unregisterFileWatch(unsigned id) override;
+    PlatformErrorCode copyFile(const char *source, const char *destination, bool overwrite) override;
 };
 
 #endif

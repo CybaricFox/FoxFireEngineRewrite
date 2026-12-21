@@ -15,6 +15,7 @@ void watchedFileUpdated(const EngineEventContext &context) {
             return;
         }
 
+        Platform::ff_sleep(100);
         if (!Platform::loadLibrary("Sandbox_Library", Engine::getApplicationLibrary())) {
             Logger::logFatal("Failed to reload Sandbox_Library.");
             return;

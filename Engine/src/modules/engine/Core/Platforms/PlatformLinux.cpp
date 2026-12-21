@@ -6,6 +6,14 @@
 
 #if FOXFIRE_PLATFORM_LINUX == 1
 
+#include "dlfcn.h"
+#include "fcntl.h"
+#include "sys/stat.h"
+#include "sys/sendfile.h"
+#include <climits>
+#include <cassert>
+#include <unistd.h>
+
 Keys PlatformLinux::translateKeycode(const unsigned int keyCode) {
     switch (keyCode) {
         case XK_BackSpace:
@@ -291,6 +299,63 @@ Keys PlatformLinux::translateKeycode(const unsigned int keyCode) {
     }
 }
 
+const char * PlatformLinux::getLibraryPrefix() {
+    return "./";
+}
+void PlatformLinux::updateWatches() {
+    //This is valid since unregister clears the data.
+    for (int i = 0; i < watches.getAssignedSize(); i++) {
+        LinuxFileWatch* watch = watches.get(i);
+        if (!watch || watch->id == INVALID_ID_U32) continue;
+
+        struct stat info{};
+        int result = stat(watch->filePath.getAsCharString(), &info);
+        if (result != 0) {
+            if (errno == ENOENT) {
+                EngineEventContext context{};
+                context.intData = i;
+                SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(PLATFORM_FILE_DELETED, context);
+                Logger::logInfo("File watch no longer exists. Id: " + toString(i));
+                unregisterFileWatch(i);
+                continue;
+            } else {
+                Logger::logWarn("Unknown error occurred with file watch " + toString(i));
+            }
+
+            continue;
+        }
+
+        if (info.st_mtime - watch->lastWriteTime != 0) {
+            Logger::logDebug("File updated.");
+            watch->lastWriteTime = info.st_mtime;
+            EngineEventContext context{};
+            context.intData = i;
+            ff_sleep(1000);
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(PLATFORM_FILE_WRITTEN, context);
+        }
+    }
+}
+
+
+PlatformErrorCode PlatformLinux::closeHandles(const char* sourceFile, const char* destinationFile, const int sourceFD, const int destinationFD, const PlatformErrorCode code) {
+    int result = 0;
+
+    if (sourceFD != -1) {
+        result = close(sourceFD);
+        if (result != 0) {
+            Logger::logError("Error closing source file " + String(sourceFile) + ".");
+        }
+    }
+    if (destinationFD != -1) {
+        result = close(destinationFD);
+        if (result != 0) {
+            Logger::logError("Error closing destination file " + String(destinationFile) + ".");
+        }
+    }
+
+    return code;
+}
+
 void PlatformLinux::printConsoleMessage(const char *message, const unsigned char color) {
     std::string output;
 
@@ -405,6 +470,8 @@ bool PlatformLinux::processMessages() {
 
         free(event);
     }
+
+    updateWatches();
 
     return !quitFlag;
 }
@@ -756,13 +823,26 @@ bool PlatformLinux::unlockMutex(Mutex &mutex) {
 bool PlatformLinux::loadLibrary(const String name, PluginLibrary &outContext) {
     if (name.isEmpty()) return false;
 
-    const String fileName = name + ".so";
-    const String location = "Plugins/" + fileName;
+    const String location = "Plugins/" + name;
+    const String tempLocation = "Plugins/Temp/" + name + "_temp" + getLibraryExtension();
 
-    void* module = dlopen(location.getAsCharString(), RTLD_NOW | RTLD_LOCAL);
+    PlatformErrorCode code = PLATFORM_ERROR_FILE_LOCKED;
+    while (code == PLATFORM_ERROR_FILE_LOCKED) {
+        code = copyFile((location + getLibraryExtension()).getAsCharString(), tempLocation.getAsCharString(), true);
+        if (code == PLATFORM_ERROR_FILE_LOCKED) {
+            ff_sleep(100);
+        }
+    }
+
+    if (code != PLATFORM_NO_ERROR) {
+        Logger::logError("Failed to copy library " + name + ".");
+        return false;
+    }
+
+    void* module = dlopen(tempLocation.getAsCharString(), RTLD_NOW | RTLD_LOCAL);
     if (!module) {
         const char* error = dlerror();
-        Logger::logError("Linux failed to load library: " + location);
+        Logger::logError("Linux failed to load library: " + tempLocation);
         Logger::logError(error ? error : "Unknown loader error.");
         return false;
     }
@@ -795,7 +875,7 @@ bool PlatformLinux::loadLibrary(const String name, PluginLibrary &outContext) {
     outContext.size = sizeof(module);
     outContext.data = module;
     outContext.name = name;
-    outContext.fileName = fileName;
+    outContext.fileName = name + "_temp" + getLibraryExtension();
 
     return true;
 }
@@ -820,6 +900,125 @@ bool PlatformLinux::unloadLibrary(PluginLibrary &library) {
     library.fileName.destroy();
 
     return true;
+}
+
+const char * PlatformLinux::getLibraryExtension() {
+    return ".so";
+}
+
+bool PlatformLinux::registerFileWatch(const char *path, unsigned int &outId) {
+    outId = INVALID_ID_U32;
+
+    if (!path) return false;
+
+    if (!watches.isInitialized()) {
+        watches.initialize(1);
+    }
+
+    struct stat info{};
+    const int result = stat(path, &info);
+    if (result != 0) {
+        //if (errno == ENOENT) {}
+        return false;
+    }
+
+    const unsigned int index = watches.assign();
+    LinuxFileWatch& watch = *watches.get(index);
+    watch.id = index;
+    watch.filePath = path;
+    watch.lastWriteTime = info.st_mtime;
+    outId = index;
+    return true;
+}
+
+bool PlatformLinux::unregisterFileWatch(const unsigned id) {
+    LinuxFileWatch& watch = *watches.get(id);
+    watch.id = INVALID_ID_U32;
+    watch.filePath.destroy();
+    watch.lastWriteTime = {};
+
+    watches.release(id);
+
+    return true;
+}
+
+PlatformErrorCode PlatformLinux::copyFile(const char *source, const char *destination, bool overwrite) {
+    PlatformErrorCode code = PLATFORM_NO_ERROR;
+    int sourceFD = -1;
+    int destinationFD = -1;
+
+    sourceFD = open(source, O_RDONLY);
+    if (sourceFD == -1) {
+        if (errno == ENOENT) {
+            Logger::logError("Source file " + String(source) + " does not exist.");
+        }
+
+        return PLATFORM_ERROR_FILE_NOT_FOUND;
+    }
+
+    struct stat sourceStat{};
+    int result = fstat(sourceFD, &sourceStat);
+    if (result != 0) {
+        if (errno == ENOENT) {
+            Logger::logError("Source file " + String(source) + " does not exist.");
+        }
+
+        code = PLATFORM_ERROR_FILE_NOT_FOUND;
+        return closeHandles(source, destination, sourceFD, destinationFD, code);
+    }
+
+    auto size = static_cast<ULong>(sourceStat.st_size);
+
+    destinationFD = open(destination, O_WRONLY | O_CREAT);
+    if (destinationFD == -1) {
+        if (errno == ENOENT) {
+            Logger::logError("Destination file " + String(destination) + " could not be created.");
+        }
+
+        code = PLATFORM_ERROR_FILE_LOCKED;
+        return closeHandles(source, destination, sourceFD, destinationFD, code);
+    }
+
+    while (size > 0) {
+        ssize_t sent = sendfile(destinationFD, sourceFD, nullptr, size >= SSIZE_MAX ? SSIZE_MAX : static_cast<size_t>(size));
+        if (sent < 0) {
+            if (errno != EINVAL && errno != ENOSYS) {
+                code = PLATFORM_ERROR_UNKNOWN;
+                return closeHandles(source, destination, sourceFD, destinationFD, code);
+            } else {
+                break;
+            }
+        } else {
+            assert(static_cast<size_t>(sent) <= size && "Assertion failed! Sent is greater than size!");
+            size -= static_cast<size_t>(sent);
+        }
+    }
+
+    result = fstat(sourceFD, &sourceStat);
+    if (result != 0) {
+        code = PLATFORM_ERROR_FILE_NOT_FOUND;
+        return closeHandles(source, destination, sourceFD, destinationFD, code);
+    } else {
+        timeval destinationTimes[2]{};
+        destinationTimes[0].tv_sec = sourceStat.st_atime;
+        destinationTimes[0].tv_usec = sourceStat.st_atim.tv_nsec / 1000;
+        destinationTimes[1].tv_sec = sourceStat.st_mtime;
+        destinationTimes[1].tv_usec = sourceStat.st_mtim.tv_nsec / 1000;
+        result = futimes(destinationFD, destinationTimes);
+
+        if (result != 0) {
+            code = PLATFORM_ERROR_FILE_LOCKED;
+            return closeHandles(source, destination, sourceFD, destinationFD, code);
+        }
+    }
+
+    result = fchmod(destinationFD, sourceStat.st_mode & (S_IRWXU | S_IRWXG | S_IRWXO));
+    if (result != 0) {
+        code = PLATFORM_ERROR_FILE_LOCKED;
+        return closeHandles(source, destination, sourceFD, destinationFD, code);
+    }
+
+    return closeHandles(source, destination, sourceFD, destinationFD, code);
 }
 
 #endif

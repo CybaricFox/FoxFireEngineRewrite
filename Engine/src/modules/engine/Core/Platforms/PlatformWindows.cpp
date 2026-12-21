@@ -4,9 +4,8 @@
 
 #include "PlatformWindows.h"
 
-#include <windowsx.h>
-
 #if FOXFIRE_PLATFORM_WINDOWS == 1
+#include <windowsx.h>
 
 PlatformWindows* PlatformWindows::self = nullptr;
 
@@ -84,7 +83,7 @@ const char * PlatformWindows::getLibraryExtension() {
 
 void PlatformWindows::updateWatches() {
     //This is valid since unregister clears the data.
-    for (unsigned int i = 0; i < watches.getAssignedSize(); i++) {
+    for (int i = 0; i < watches.getAssignedSize(); i++) {
         WindowsFileWatch* watch = watches.get(i);
         if (!watch || watch->id == INVALID_ID_U32) continue;
 
@@ -104,9 +103,8 @@ void PlatformWindows::updateWatches() {
         if (CompareFileTime(&findData.ftLastWriteTime, &watch->lastWriteTime) != 0) {
             EngineEventContext context{};
             context.intData = i;
-            ff_sleep(1000);
-            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(PLATFORM_FILE_WRITTEN, context);
             watch->lastWriteTime = findData.ftLastWriteTime;
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(PLATFORM_FILE_WRITTEN, context);
         }
     }
 }
@@ -498,7 +496,7 @@ bool PlatformWindows::loadLibrary(const String name, PluginLibrary& outLibrary) 
 
     PlatformErrorCode code = PLATFORM_ERROR_FILE_LOCKED;
     while (code == PLATFORM_ERROR_FILE_LOCKED) {
-        code = copyFile((location + ".dll").getAsCharString(), (tempLocation + ".dll").getAsCharString(), true);
+        code = copyFile((location + getLibraryExtension()).getAsCharString(), (tempLocation + getLibraryExtension()).getAsCharString(), true);
         if (code == PLATFORM_ERROR_FILE_LOCKED) {
             ff_sleep(100);
         }
@@ -527,7 +525,7 @@ bool PlatformWindows::loadLibrary(const String name, PluginLibrary& outLibrary) 
     outLibrary.size = sizeof(HMODULE);
     outLibrary.data = module;
     outLibrary.name = name;
-    outLibrary.fileName = name + "_temp.dll";
+    outLibrary.fileName = name + "_temp" + getLibraryExtension();
 
     return true;
 }
