@@ -761,7 +761,9 @@ bool PlatformLinux::loadLibrary(const String name, PluginLibrary &outContext) {
 
     void* module = dlopen(location.getAsCharString(), RTLD_NOW | RTLD_LOCAL);
     if (!module) {
-        Logger::logError("Linux failed to load library.");
+        const char* error = dlerror();
+        Logger::logError("Linux failed to load library: " + location);
+        Logger::logError(error ? error : "Unknown loader error.");
         return false;
     }
 
