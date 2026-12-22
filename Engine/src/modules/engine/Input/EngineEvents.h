@@ -33,6 +33,8 @@ enum EngineEventCode {
     MOUSE_HOVER,
     REFRESH_RENDER_TARGETS,
     FF_VAR_CHANGED,
+    PLATFORM_FILE_WRITTEN,
+    PLATFORM_FILE_DELETED,
     MAX_EVENT
 };
 
@@ -169,14 +171,22 @@ enum Keys {
     DEFINE_KEY(RALT, 0xA5),
 
     DEFINE_KEY(SEMICOLON, 0xBA),
+    DEFINE_KEY(APOSTROPHE, 0xDE),
+    DEFINE_KEY(QUOTE, 0xDE),
     DEFINE_KEY(PLUS, 0xBB),
+    DEFINE_KEY(EQUAL, 0xBB),
     DEFINE_KEY(COMMA, 0xBC),
     DEFINE_KEY(MINUS, 0xBD),
     DEFINE_KEY(PERIOD, 0xBE),
     DEFINE_KEY(SLASH, 0xBF),
     DEFINE_KEY(GRAVE, 0xC0),
 
-    MAX_KEYS
+    DEFINE_KEY(LBRACKET, 0xDB),
+    DEFINE_KEY(PIPE, 0xDC),
+    DEFINE_KEY(BACKSLASH, 0xDC),
+    DEFINE_KEY(RBRACKET, 0xDD),
+
+    MAX_KEYS = 0xFF
 };
 
 /**
@@ -185,17 +195,17 @@ enum Keys {
 struct FOXFIRE_API EngineEventContext {
     //For input events
     /** @brief Mouse x position */
-    short mouseX;
+    short mouseX = 0;
     /** @brief Mouse y position */
-    short mouseY;
+    short mouseY = 0;
     /** @brief Scrollwheel value */
-    char mouseZ;
+    char mouseZ = 0;
     /** @brief Key Pressed/Released */
-    unsigned short key;
+    unsigned short key = MAX_KEYS;
 
     //Custom data
-    int intData;
-    String stringData;
+    int intData = 0;
+    String stringData{};
 };
 
 /**
@@ -259,6 +269,7 @@ public:
      * @param context Input context to pass to the function.
      */
     void callEvent(EngineEventCode code, const EngineEventContext &context);
+    void callEvent(EngineEventCode code);
 };
 
 

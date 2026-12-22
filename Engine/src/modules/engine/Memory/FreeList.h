@@ -17,8 +17,8 @@
  * @brief Used within FreeLists to track free memory allocations within the list.
  */
 struct FreeListNode {
-    unsigned long offset = 0;
-    unsigned long size = 0;
+    ULong offset = 0;
+    ULong size = 0;
     FreeListNode* next = nullptr;
 };
 
@@ -29,9 +29,9 @@ struct FreeListNode {
 class FreeList {
 private:
     /** @brief The total size of the FreeList's memory block*/
-    unsigned long totalSize = 0;
+    ULong totalSize = 0;
     /** @brief The maximum number of nodes*/
-    unsigned long maxEntries = 0;
+    ULong maxEntries = 0;
     /** @brief Pointer to the first node in the list*/
     FreeListNode* first = nullptr;
     /** @brief The part of the memory block that contains the list of nodes.*/
@@ -42,7 +42,7 @@ private:
      * @return Pointer to the next free node.
      */
     [[nodiscard]] FreeListNode* getNode() const {
-        for (unsigned long i = 1; i < maxEntries; i++) {
+        for (ULong i = 0; i < maxEntries; i++) {
             if (nodes[i].size == 0) {
                 nodes[i].next = nullptr;
                 nodes[i].offset = 0;
@@ -56,7 +56,7 @@ private:
     /**
      * @brief clears all nodes and resets the list
      */
-    void clear() const;
+    void clear();
 
     /**
      * @brief Resets a node
@@ -66,7 +66,7 @@ private:
 
 public:
     FreeList() = default;
-    FreeList(const unsigned long size, const unsigned long memoryRequirement, void* memory){initialize(size, memoryRequirement, memory);}
+    FreeList(const ULong size, const ULong memoryRequirement, void* memory){initialize(size, memoryRequirement, memory);}
     ~FreeList() = default;
 
     FreeList(const FreeList&) = delete;
@@ -85,8 +85,8 @@ public:
      * @param size Size of the allocated memory.
      * @return Number of bytes required in memory.
      */
-    static unsigned long calculateMemoryRequirement(const unsigned long size) {
-        unsigned long entries = size / (sizeof(void*) * sizeof(FreeListNode));
+    static ULong calculateMemoryRequirement(const ULong size) {
+        ULong entries = size / (sizeof(void*) * sizeof(FreeListNode));
         if (entries == 0) entries = 1;
         return sizeof(FreeListNode) * entries;
     }
@@ -98,16 +98,16 @@ public:
      * @param memory Where the nodes memory begins
      * @return A pointer to a FreeList
      */
-    void initialize(unsigned long size, unsigned long memoryRequirement, void *memory);
+    void initialize(ULong size, ULong memoryRequirement, void *memory);
 
     /**
      * @brief Returns the amount of free space left in this FreeList.
      * @return remaining bytes
      */
-    [[nodiscard]] unsigned long getFreeSpace() const {
+    [[nodiscard]] ULong getFreeSpace() const {
         if (nodes == nullptr) return 0;
 
-        unsigned long runningTotal = 0;
+        ULong runningTotal = 0;
         const FreeListNode* node = first;
         while (node) {
             runningTotal += node->size;
@@ -123,7 +123,7 @@ public:
      * @param offset OUT number of bytes from the first node
      * @return True on success, false on failure
      */
-    bool allocate(unsigned long size, ULong &offset);
+    bool allocate(ULong size, ULong &offset);
 
     /**
     * @brief Frees a node in the list
@@ -131,7 +131,7 @@ public:
     * @param offset number of bytes from the first node
     * @return True on success, False on failure
     */
-    bool free(unsigned long size, unsigned long offset);
+    bool free(ULong size, ULong offset);
 
-    bool resize(void *newMemory, unsigned long newSize, void *&outOldMemory);
+    bool resize(void *newMemory, ULong newSize, void *&outOldMemory);
 };

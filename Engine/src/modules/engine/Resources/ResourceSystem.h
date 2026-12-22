@@ -13,6 +13,7 @@
 #pragma once
 #include "IResourceLoader.h"
 #include "src/modules/engine/Memory/DynamicArray.h"
+#include "foxfire_export.h"
 
 struct ResourceSystemConfig : ISystemConfig{
     String path{};
@@ -22,7 +23,7 @@ struct ResourceSystemConfig : ISystemConfig{
 /**
  * @brief Controls resource loading and management
  */
-class ResourceSystem final : public ISystem{
+class FOXFIRE_API ResourceSystem final : public ISystem{
 private:
     /** @brief The relative path to the Assets folder */
     String assetsPath;

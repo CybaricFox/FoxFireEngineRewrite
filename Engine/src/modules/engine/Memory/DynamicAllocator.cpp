@@ -20,7 +20,7 @@ ULong DynamicAllocator::getHeaderSize() {
     return sizeof(AllocationHeader) + sizeof(unsigned int);
 }
 
-void DynamicAllocator::initialize(const unsigned long size, void *memory) {
+void DynamicAllocator::initialize(const ULong size, void *memory) {
     if (!memory) return;
 
     if (size == 0) {
@@ -28,7 +28,7 @@ void DynamicAllocator::initialize(const unsigned long size, void *memory) {
         return;
     }
 
-    const unsigned long freeListRequirement = FreeList::calculateMemoryRequirement(size);
+    const ULong freeListRequirement = FreeList::calculateMemoryRequirement(size);
 
     totalSize = size;
     memoryBlock = static_cast<unsigned char *>(memory) + freeListRequirement;
@@ -43,7 +43,7 @@ void DynamicAllocator::shutdown() {
     totalSize = 0;
 }
 
-void * DynamicAllocator::allocate(const unsigned long size, const unsigned short alignment) {
+void * DynamicAllocator::allocate(const ULong size, const unsigned short alignment) {
     if (!memoryBlock) {
         Logger::logFatal("Dynamic Allocator memory is null!");
         return nullptr;
@@ -80,7 +80,7 @@ void * DynamicAllocator::allocate(const unsigned long size, const unsigned short
     }
 
     Logger::logError("Dynamic Allocator cannot find a memory block large enough to allocate from.");
-    const unsigned long available = freeList.getFreeSpace();
+    const ULong available = freeList.getFreeSpace();
     Logger::logError("Requested size: " + toString(size) + " Available: " + toString(available));
     return nullptr;
 }
@@ -93,7 +93,7 @@ bool DynamicAllocator::free(void *memory) {
 
     if (memory < memoryBlock || memory > static_cast<unsigned char *>(memoryBlock) + totalSize) {
         void* endOfBlock = static_cast<unsigned char *>(memoryBlock) + totalSize;
-        Logger::logError("Dynamic Allocator tryed to free memory block: " +
+        Logger::logWarn("Dynamic Allocator tried to free memory block: " +
             toString(reinterpret_cast<ULong>(memory)) + " outside of range: " +
             toString(reinterpret_cast<ULong>(memoryBlock)) + " - " +
             toString(reinterpret_cast<ULong>(endOfBlock)));
@@ -113,12 +113,12 @@ bool DynamicAllocator::free(void *memory) {
     return true;
 }
 
-unsigned long DynamicAllocator::getMemoryRequirement(const unsigned long size) {
+ULong DynamicAllocator::getMemoryRequirement(const ULong size) {
     if (size == 0) {
         Logger::logError("Dynamic Allocator cannot have a size of 0!");
         return false;
     }
 
-    const unsigned long freeListRequirement = FreeList::calculateMemoryRequirement(size);
+    const ULong freeListRequirement = FreeList::calculateMemoryRequirement(size);
     return freeListRequirement + size;
 }

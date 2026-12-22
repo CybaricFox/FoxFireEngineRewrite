@@ -41,10 +41,12 @@ bool SystemManager::initialize() {
     return true;
 }
 
-void SystemManager::shutdown(GameInstance& gameInstance) {
+void SystemManager::shutdown(GameInstance& gameInstance, DynamicArray<PluginLibrary>& plugins) {
     for (unsigned int i = MAX_SYSTEM_TYPE_COUNT - 1; i > 0; i--) {
         ISystem* system = systems[i];
-        if (!system || i == SYSTEM_TYPE_MEMORY || system->getSystemSize() == 0) continue;
+
+        if (!system || i == SYSTEM_TYPE_MEMORY || i == SYSTEM_TYPE_PLATFORM || system->getSystemSize() == 0) continue;
+
         system->shutdownSystem();
         std::destroy_at(systems[i]);
         systems[i] = nullptr;
@@ -54,6 +56,15 @@ void SystemManager::shutdown(GameInstance& gameInstance) {
 
     gameInstance.shutdown();
 
+    for (PluginLibrary& library : plugins) {
+        Platform::unloadLibrary(library);
+    }
+    plugins.shutdown();
+
+    getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->shutdownSystem();
+    std::destroy_at(systems[SYSTEM_TYPE_PLATFORM]);
+    systems[SYSTEM_TYPE_PLATFORM] = nullptr;
+
     Logger::logInfo(FF_Memory::getMemoryUsage());
 
     systems[SYSTEM_TYPE_MEMORY]->shutdownSystem();
@@ -61,7 +72,7 @@ void SystemManager::shutdown(GameInstance& gameInstance) {
     instance = nullptr;
 }
 
-bool SystemManager::registerEngineSystemsPreBoot(const GameInstance& gameInstance) {
+bool SystemManager::registerEngineSystemsPreBoot(const GameInstance &gameInstance, DynamicArray<PluginLibrary> &plugins) {
     if (!registerSystem<EngineEvents>(SYSTEM_TYPE_EVENTS, nullptr)) {
         Logger::logFatal("Failed to register engine events!");
         return false;
@@ -100,6 +111,15 @@ bool SystemManager::registerEngineSystemsPreBoot(const GameInstance& gameInstanc
     renderConfig.majorVersion = gameInstance.config.gameVersionMajor;
     renderConfig.minorVersion = gameInstance.config.gameVersionMinor;
     renderConfig.patchVersion = gameInstance.config.gameVersionPatch;
+    for (const PluginLibrary& library : plugins) {
+        if (library.plugin->getPluginType() == PLUGIN_TYPE_RENDER_BACKEND) {
+            if (renderConfig.renderPlugin) {
+                Logger::logFatal("Multiple render plugins detected in the plugin list! Please select 1!");
+                return false;
+            }
+            renderConfig.renderPlugin = library.plugin;
+        }
+    }
     if (!registerSystem<RenderSystem>(SYSTEM_TYPE_RENDER, &renderConfig)) {
         Logger::logFatal("Failed to initialize the render system!");
         return false;
@@ -155,7 +175,7 @@ bool SystemManager::registerEngineSystemsPreBoot(const GameInstance& gameInstanc
     return true;
 }
 
-bool SystemManager::registerEngineSystemsPostBoot(GameInstance &gameInstance) {
+bool SystemManager::registerEngineSystemsPostBoot(GameInstance &gameInstance, DynamicArray<PluginLibrary> &plugins) {
     if (!registerSystem<EntityComponentSystem>(SYSTEM_TYPE_ECS, nullptr)) {
         Logger::logFatal("Failed to initialize the ecs system.");
         return false;

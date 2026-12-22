@@ -22,7 +22,6 @@
 struct RendererBackendConfig {
     String appName{};
     unsigned int flags = 0;
-
 };
 
 /**
@@ -30,24 +29,17 @@ struct RendererBackendConfig {
  */
 class IRendererBackend {
 private:
+    ULong size = 0;
     /** @brief pointer to platform data */
     IPlatformState* platformState = nullptr;
     /** @brief Current frame*/
     unsigned long frameNumber = 0;
 
+protected:
+    void setSize(const ULong newSize) {size = newSize;}
+
 public:
     virtual ~IRendererBackend() = default;
-
-    /**
-     * @brief Creates the specific backend.
-     * @param type Type of backend to create.
-     * @param newPlatformState Platform specific data.
-     * @param majorV
-     * @param minorV
-     * @param patchV
-     * @return The specific backend to use.
-     */
-    static IRendererBackend* create(RendererBackendType type, IPlatformState& newPlatformState, int majorV, int minorV, int patchV);
 
     /**
      * @brief Gets the current frame number.
@@ -60,7 +52,8 @@ public:
     virtual unsigned char getWindowAttachmentIndex() = 0;
     virtual bool isMultithreaded() = 0;
     virtual unsigned char getWindowAttachmentCount() = 0;
-    virtual bool hasFlag(RendererConfigFlags flag) const = 0;
+    [[nodiscard]] virtual bool hasFlag(RendererConfigFlags flag) const = 0;
+    ULong getSize() const {return size;}
     /**
      * @brief Increments the frame number.
      */
@@ -78,8 +71,6 @@ public:
      * @return False on failure
      */
     virtual bool initialize(Platform &platform, const RendererBackendConfig &config, unsigned char &outRenderTargetCount) = 0;
-
-    void setDefaultTextureReferences(Texture* diffuse, Texture* specular, Texture* normal);
 
     /**
      * @brief Runs at the start of the frame

@@ -72,7 +72,7 @@ struct Event<void> final : BaseEvent{
 
     void registerEvent() {listeners.initialize();}
 
-    bool hasListeners() const {return !listeners.isEmpty();}
+    [[nodiscard]] bool hasListeners() const {return !listeners.isEmpty();}
 
     //Subscribes a function to this event
     void subscribe(const std::function<void()>& function) {

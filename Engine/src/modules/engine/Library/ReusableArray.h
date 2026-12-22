@@ -57,7 +57,7 @@ public:
     }
 
     /**
-     * @brief Clears an index
+     * @brief Clears an index. Does not destroy the contained object.
      * @param index The index to clear
      */
     void release(const unsigned int index) {
@@ -104,4 +104,6 @@ public:
         data.clear();
         freeIndexes.clear();
     }
+
+    bool isInitialized() {return data.getCapacity() > 0;}
 };

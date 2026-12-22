@@ -6,15 +6,15 @@
 
 #include "FF_Memory.h"
 
-void FreeList::initialize(const unsigned long size, unsigned long memoryRequirement, void *memory) {
+void FreeList::initialize(const ULong size, ULong memoryRequirement, void *memory) {
     if (!memory) return;
 
     //This may become a point of issues
-    unsigned long entries = size / (sizeof(void*) * sizeof(FreeListNode));
+    ULong entries = size / (sizeof(void*) * sizeof(FreeListNode));
     if (entries == 0) entries = 1;
 
     //Free lists have a min memory recommendation. Warn the use if they are below this threshold.
-    constexpr unsigned long minMemory = sizeof(FreeListNode) * 8;
+    constexpr ULong minMemory = sizeof(FreeListNode) * 8;
     if (size < minMemory) {
         Logger::logWarn("FreeList detected the given memory block is smaller than " + toString(minMemory) + ". Using a free list here is not recommended.");
     }
@@ -26,7 +26,7 @@ void FreeList::initialize(const unsigned long size, unsigned long memoryRequirem
     totalSize = size;
 
     FF_Memory::ff_clear(nodes, sizeof(FreeListNode) * maxEntries);
-    for (unsigned long i = 0; i < maxEntries; i++) {
+    for (ULong i = 0; i < maxEntries; i++) {
         nodes[i].offset = 0;
         nodes[i].size = 0;
     }
@@ -37,102 +37,70 @@ void FreeList::initialize(const unsigned long size, unsigned long memoryRequirem
     first->next = nullptr;
 }
 
-bool FreeList::free(const unsigned long size, const unsigned long offset) {
-    if (nodes == nullptr) return false;
+bool FreeList::free(const ULong size, const ULong offset) {
+    if (nodes == nullptr || size == 0 || offset >= totalSize || size > totalSize - offset) return false;
 
-        FreeListNode* node = first;
-        FreeListNode* previous = nullptr;
+    const ULong end = offset + size;
 
-        //Check that the entire list isn't allocated
-        if (!node) {
-            FreeListNode* newNode = getNode();
-            newNode->offset = offset;
-            newNode->size = size;
-            newNode->next = nullptr;
-            first = newNode;
-            return true;
-        }
+    FreeListNode* prev = nullptr;
+    FreeListNode* next = first;
 
-        while (node) {
-            if (node->offset + node->size == offset) {
-                //append to this node
-                node->size += size;
-
-                //Check if the previous and next nodes are adjacent to this one and then combine them if they are
-                if (node->next && node->next->offset == node->offset + node->size) {
-                    node->size += node->next->size;
-                    FreeListNode* next = node->next;
-                    node->next = node->next->next;
-                    freeNode(*next);
-                }
-
-                return true;
-            }
-            if (node->offset == offset) {
-                Logger::logFatal("Double Free detected in Free List! Node Offset: " + toString(node->offset));
-                return false;
-            }
-            if (node->offset > offset) {
-                //Create a new node
-                FreeListNode* newNode = getNode();
-                newNode->offset = offset;
-                newNode->size = size;
-
-                //If there is a previous node, insert it between this node and the previous one
-                if (previous) {
-                    previous->next = newNode;
-                    newNode->next = node;
-                } else {
-                    //Otherwise, this node is the head
-                    newNode->next = node;
-                    first = newNode;
-                }
-
-                //Check if next node can be conjoined
-                if (newNode->next && newNode->offset + newNode->size == newNode->next->offset) {
-                    newNode->size += newNode->next->size;
-                    FreeListNode* toFree = newNode->next;
-                    newNode->next = toFree->next;
-                    freeNode(*toFree);
-                }
-                //Check if previous node can be conjoined
-                if (previous && previous->offset + previous->size == newNode->offset) {
-                    previous->size += newNode->size;
-                    FreeListNode* toFree = newNode;
-                    previous->next = toFree->next;
-                    freeNode(*toFree);
-                }
-
-                return true;
-            }
-
-            if (!node->next && node->offset + node->size < offset) {
-                FreeListNode* newNode = getNode();
-                newNode->offset = offset;
-                newNode->size = size;
-                newNode->next = nullptr;
-                node->next = newNode;
-
-                return true;
-            }
-
-            previous = node;
-            node = node->next;
-        }
-
-        Logger::logWarn("FreeList was unable to find a memory block to be freed. Memory may be corrupted!");
-        return false;
-}
-
-void FreeList::clear() const {
-    if (!nodes) return;
-
-    //Remember i = 0 is the FreeList itself!
-    for (unsigned int i = 1; i < maxEntries; i++) {
-        nodes[i].offset = 0;
-        nodes[i].size = 0;
+    // Find the insertion position.
+    while (next && next->offset < offset) {
+        prev = next;
+        next = next->next;
     }
 
+    // Detect overlapping blocks and double frees.
+    if ((prev && prev->size > offset - prev->offset) ||
+        (next && end > next->offset)) {
+        return false;
+        }
+
+    // Merge with the previous node.
+    if (prev && prev->size == offset - prev->offset) {
+        prev->size += size;
+
+        // Merge with the next node as well.
+        if (next && next->offset == end) {
+            prev->size += next->size;
+            prev->next = next->next;
+            freeNode(*next);
+        }
+    }
+    // Merge backwards into the next node.
+    else if (next && next->offset == end) {
+        next->offset = offset;
+        next->size += size;
+    }
+    // A new node is actually required.
+    else {
+        FreeListNode* node = getNode();
+
+        if (!node) {
+            return false;
+        }
+
+        *node = FreeListNode{offset, size, next};
+
+        if (prev) {
+            prev->next = node;
+        } else {
+            first = node;
+        }
+    }
+
+    return true;
+}
+
+void FreeList::clear() {
+    if (!nodes) return;
+
+    for (unsigned int i = 0; i < maxEntries; i++) {
+        freeNode(nodes[i]);
+    }
+
+    first = &nodes[0];
     first->offset = 0;
     first->size = totalSize;
     first->next = nullptr;
@@ -145,21 +113,20 @@ void FreeList::freeNode(FreeListNode &node) {
 }
 
 //This function needs testing
-bool FreeList::resize(void *newMemory, const unsigned long newSize, void*& outOldMemory) {
+bool FreeList::resize(void *newMemory, const ULong newSize, void*& outOldMemory) {
     if (!newMemory) return false;
     if (totalSize > newSize) return false;
 
-    const unsigned long sizeDif = newSize - totalSize;
-    unsigned long requiredNodes = 0;
+    const ULong sizeDif = newSize - totalSize;
+    ULong requiredNodes = 0;
 
     FreeListNode* oldNodes = nodes;
-    FreeListNode* oldFirst = first;
-    unsigned long oldMaxEntries = maxEntries;
+    const FreeListNode* oldFirst = first;
 
     outOldMemory = oldNodes;
 
-    unsigned long newMemoryRequirement = calculateMemoryRequirement(newSize);
-    unsigned long newMaxEntries = newMemoryRequirement / sizeof(FreeListNode);
+    const ULong newMemoryRequirement = calculateMemoryRequirement(newSize);
+    const ULong newMaxEntries = newMemoryRequirement / sizeof(FreeListNode);
 
     for (const FreeListNode* node = oldFirst; node != nullptr; node = node->next) {
         requiredNodes++;
@@ -196,7 +163,7 @@ bool FreeList::resize(void *newMemory, const unsigned long newSize, void*& outOl
     FreeListNode* newFirst = nullptr;
     FreeListNode* previous = nullptr;
 
-    unsigned long nodeIndex = 0;
+    ULong nodeIndex = 0;
 
     // Copy existing free blocks.
     for (const FreeListNode* oldNode = oldFirst; oldNode != nullptr; oldNode = oldNode->next) {
@@ -263,7 +230,7 @@ void FreeList::shutdown() {
     totalSize = 0;
 }
 
-bool FreeList::allocate(const unsigned long size, ULong& offset) {
+bool FreeList::allocate(const ULong size, ULong& offset) {
     if (nodes == nullptr) return false;
 
     FreeListNode* node = first;

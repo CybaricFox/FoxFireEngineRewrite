@@ -7,8 +7,9 @@
 #include "src/defines.h"
 #include "src/modules/engine/Library/AssetMap.h"
 #include "src/modules/engine/Memory/DynamicArray.h"
-#include "src/modules/engine/Resources/EngineResourceTypes.h"
 #include "src/modules/engine/Resources/EngineShaderTypes.h"
+#include "foxfire_export.h"
+#include "src/modules/engine/Resources/EngineTextureTypes.h"
 
 /**
  *  @file Shader.h
@@ -29,7 +30,7 @@ enum ShaderState {
 };
 
 struct ShaderUniform {
-    unsigned long offset = 0;
+    ULong offset = 0;
     unsigned short location = 0;
     unsigned short index = INVALID_ID_U16;
     unsigned short size = 0;
@@ -73,18 +74,18 @@ struct ShaderConfig {
     bool bDepthWrite = false;
 };
 
-class Shader {
+class FOXFIRE_API Shader {
 private:
     unsigned int id = INVALID_ID_U32;
     String name{};
-    unsigned long requiredAlignment = 0;
-    unsigned long globalSize = 0;
-    unsigned long globalStride = 0;
+    ULong requiredAlignment = 0;
+    ULong globalSize = 0;
+    ULong globalStride = 0;
     ULong globalOffset = 0;
-    unsigned long instanceSize = 0;
-    unsigned long instanceStride = 0;
-    unsigned long pushConstantSize = 0;
-    unsigned long pushConstantStride = 0;
+    ULong instanceSize = 0;
+    ULong instanceStride = 0;
+    ULong pushConstantSize = 0;
+    ULong pushConstantStride = 0;
     DynamicArray<TextureMap*> globalTextureMaps{};
     unsigned char instanceTextureCount = 0;
     ShaderScope boundScope{};
@@ -111,8 +112,8 @@ public:
     [[nodiscard]] unsigned int getAttributeCount() const {return attributes.getLength();}
     [[nodiscard]] unsigned char getPushConstantRangeCount() const {return pushConstantRangeCount;}
     MemoryRange* getPushConstantRanges() {return pushConstantRanges;}
-    [[nodiscard]] unsigned long getGlobalStride() const {return globalStride;}
-    [[nodiscard]] unsigned long getInstanceStride() const {return instanceStride;}
+    [[nodiscard]] ULong getGlobalStride() const {return globalStride;}
+    [[nodiscard]] ULong getInstanceStride() const {return instanceStride;}
     [[nodiscard]] ULong& getGlobalOffset() {return globalOffset;}
     [[nodiscard]] unsigned int getBoundInstanceId() const {return boundInstanceId;}
     Texture& getUniformTexture(const unsigned short location) {return *globalTextureMaps[location]->texture;}
@@ -123,13 +124,13 @@ public:
     ShaderUniform& getUniform(const unsigned int index){return *uniforms.getAssetAtIndex(index);}
     [[nodiscard]] ShaderScope getBoundScope() const {return boundScope;}
     void increaseAttributeStride(const unsigned short stride) {attributeStride += stride;}
-    [[nodiscard]] unsigned long getGlobalTextureCount() const {return globalTextureMaps.getLength();}
+    [[nodiscard]] ULong getGlobalTextureCount() const {return globalTextureMaps.getLength();}
     [[nodiscard]] unsigned int getUniformCount() const {return uniforms.getAssetCount();}
-    [[nodiscard]] unsigned long getGlobalSize() const {return globalSize;}
-    [[nodiscard]] unsigned long getInstanceSize() const {return instanceSize;}
-    [[nodiscard]] unsigned long getPushConstantSize() const {return pushConstantSize;}
+    [[nodiscard]] ULong getGlobalSize() const {return globalSize;}
+    [[nodiscard]] ULong getInstanceSize() const {return instanceSize;}
+    [[nodiscard]] ULong getPushConstantSize() const {return pushConstantSize;}
     [[nodiscard]] ShaderState getState() const {return state;}
-    [[nodiscard]] unsigned long getFrameNumber() const {return frameNumber;}
+    [[nodiscard]] ULong getFrameNumber() const {return frameNumber;}
     int getFlags() const {return flags;}
 
     template<typename T>
@@ -137,7 +138,7 @@ public:
     T* getBackendShader() const {return reinterpret_cast<T*>(backendShader);}
 
     void setBackendShader(IBackendShader* shader) {backendShader = shader;}
-    void setRequiredAlignment(const unsigned long value) {requiredAlignment = value;}
+    void setRequiredAlignment(const ULong value) {requiredAlignment = value;}
     void setBoundOffset(const unsigned int value) {boundOffset = value;}
     void setBoundInstanceId(const unsigned int value) {boundInstanceId = value;}
     void setUniformTexture(const unsigned short location, Texture& texture) {globalTextureMaps[location]->texture = &texture;}
@@ -147,7 +148,7 @@ public:
     void incrementInstanceTextureCount() {++instanceTextureCount;}
     void increaseGlobalSize(const unsigned int size) {globalSize += size;}
     void increaseInstanceSize(const unsigned int size) {instanceSize += size;}
-    void setFrameNumber(const unsigned long value) {frameNumber = value;}
+    void setFrameNumber(const ULong value) {frameNumber = value;}
     void setFlags(const int newFlags) {flags = newFlags;}
 
     void setGlobalStride();

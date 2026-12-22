@@ -5,6 +5,7 @@
 #include "PlatformWindows.h"
 
 #if FOXFIRE_PLATFORM_WINDOWS == 1
+#include <windowsx.h>
 
 PlatformWindows* PlatformWindows::self = nullptr;
 
@@ -13,6 +14,99 @@ void PlatformWindows::setupClock() {
     QueryPerformanceFrequency(&frequency);
     clockFrequency = 1.0 / static_cast<double>(frequency.QuadPart);
     QueryPerformanceCounter(&startTime);
+}
+
+PlatformErrorCode PlatformWindows::copyFile(const char* source, const char* destination, const bool overwrite) {
+    if (!CopyFileA(source, destination, !overwrite)) {
+        const DWORD err = GetLastError();
+        if (err == ERROR_FILE_NOT_FOUND) {
+            Logger::logError("Windows failed to find file: " + String(source));
+            return PLATFORM_ERROR_FILE_NOT_FOUND;
+        }
+        if (err == ERROR_SHARING_VIOLATION) {
+            Logger::logError("Windows cannot copy file " + String(source) + " because it is in use by another program.");
+            return PLATFORM_ERROR_FILE_LOCKED;
+        }
+
+        Logger::logError("Windows failed to copy file: " + String(source) + " Reason: " + String(err));
+        return PLATFORM_ERROR_UNKNOWN;
+    }
+
+    return PLATFORM_NO_ERROR;
+}
+
+bool PlatformWindows::registerFileWatch(const char *path, unsigned int &outId) {
+    outId = INVALID_ID_U32;
+
+    if (!path) {
+        return false;
+    }
+
+    if (!watches.isInitialized()) {
+        watches.initialize(1);
+    }
+
+    WIN32_FIND_DATAA findData{};
+    const HANDLE fileHandle = FindFirstFileA(path, &findData);
+
+    //File not found
+    if (fileHandle == INVALID_HANDLE_VALUE) {
+        return false;
+    }
+
+    if (FindClose(fileHandle) == 0) return false;
+
+    const unsigned int index = watches.assign();
+    WindowsFileWatch& watch = *watches.get(index);
+    watch.id = index;
+    watch.filePath = path;
+    watch.lastWriteTime = findData.ftLastWriteTime;
+    outId = index;
+
+    return true;
+}
+
+bool PlatformWindows::unregisterFileWatch(const unsigned int id) {
+    WindowsFileWatch& watch = *watches.get(id);
+    watch.id = INVALID_ID_U32;
+    watch.filePath.destroy();
+    watch.lastWriteTime = {};
+
+    watches.release(id);
+
+    return true;
+}
+
+const char * PlatformWindows::getLibraryExtension() {
+    return ".dll";
+}
+
+void PlatformWindows::updateWatches() {
+    //This is valid since unregister clears the data.
+    for (int i = 0; i < watches.getAssignedSize(); i++) {
+        WindowsFileWatch* watch = watches.get(i);
+        if (!watch || watch->id == INVALID_ID_U32) continue;
+
+        WIN32_FIND_DATAA findData{};
+        const HANDLE fileHandle = FindFirstFileA(watch->filePath.getAsCharString(), &findData);
+        if (fileHandle == INVALID_HANDLE_VALUE) {
+            //File no longer exists / was deleted
+            EngineEventContext context{};
+            context.intData = i;
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(PLATFORM_FILE_DELETED, context);
+            Logger::logInfo("File watch no longer exists. Id: " + toString(i));
+            unregisterFileWatch(i);
+            continue;
+        }
+        if (!FindClose(fileHandle)) {continue;}
+
+        if (CompareFileTime(&findData.ftLastWriteTime, &watch->lastWriteTime) != 0) {
+            EngineEventContext context{};
+            context.intData = i;
+            watch->lastWriteTime = findData.ftLastWriteTime;
+            SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(PLATFORM_FILE_WRITTEN, context);
+        }
+    }
 }
 
 LRESULT CALLBACK win32ProcessMessage(HWND hwnd, unsigned int msg, WPARAM wParam, LPARAM lParam) {
@@ -118,6 +212,10 @@ bool PlatformWindows::initialize(const String &applicationName, const int x, con
     self = this;
 
     instance = GetModuleHandleA(nullptr);
+
+    GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &stdOutputCSBI);
+    GetConsoleScreenBufferInfo(GetStdHandle(STD_ERROR_HANDLE), &stdErrorCSBI);
+
     HICON icon = LoadIcon(instance, IDI_APPLICATION);
     WNDCLASSA wc = {};
     wc.style = CS_DBLCLKS;
@@ -205,6 +303,7 @@ void PlatformWindows::addMouseInput(int x, int y, int z) {
 
 void PlatformWindows::printConsoleMessage(const char *message, const unsigned char color) {
     HANDLE consoleHandle = GetStdHandle(STD_OUTPUT_HANDLE);
+
     if (!(color > 4 || color < 0)) {
         static unsigned char colors[5] = {64, 4, 6, 2, 1};
         SetConsoleTextAttribute(consoleHandle, colors[color]);
@@ -215,10 +314,12 @@ void PlatformWindows::printConsoleMessage(const char *message, const unsigned ch
     const ULong length = strlen(message);
     DWORD written = 0;
     WriteConsoleA(GetStdHandle(STD_OUTPUT_HANDLE), message, length, &written, nullptr);
+    SetConsoleTextAttribute(consoleHandle, stdOutputCSBI.wAttributes);
 }
 
 void PlatformWindows::printConsoleError(const char* message, const unsigned char color) {
     HANDLE consoleHandle = GetStdHandle(STD_ERROR_HANDLE);
+
     if (!(color > 4 || color < 0)) {
         static unsigned char colors[5] = {64, 4, 6, 2, 1};
         SetConsoleTextAttribute(consoleHandle, colors[color]);
@@ -229,22 +330,7 @@ void PlatformWindows::printConsoleError(const char* message, const unsigned char
     const ULong length = strlen(message);
     DWORD written = 0;
     WriteConsoleA(GetStdHandle(STD_ERROR_HANDLE), message, length, &written, nullptr);
-}
-
-bool PlatformWindows::createSurface() {
-    VulkanContext* vulkanContext = &VulkanBackend::vulkanContext;
-
-    VkWin32SurfaceCreateInfoKHR createInfo = {VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR};
-    createInfo.hinstance = instance;
-    createInfo.hwnd = hwnd;
-
-    if (const VkResult result = vkCreateWin32SurfaceKHR(vulkanContext->getInstance(), &createInfo, vulkanContext->getAllocator(), &surface); result != VK_SUCCESS) {
-        printConsoleError("Failed to create Vulkan surface for windows.", 0);
-        return false;
-    }
-
-    vulkanContext->getSurface() = surface;
-    return true;
+    SetConsoleTextAttribute(consoleHandle, stdErrorCSBI.wAttributes);
 }
 
 double PlatformWindows::getAbsoluteTime() {
@@ -263,6 +349,11 @@ void PlatformWindows::shutdown() {
         hwnd = nullptr;
     }
 
+    for (WindowsFileWatch& watch : watches.getData()) {
+        watch.filePath.destroy();
+    }
+    watches.shutdown();
+
     IPlatformState::shutdown();
 
     self = nullptr;
@@ -275,6 +366,8 @@ bool PlatformWindows::processMessages() {
         DispatchMessageA(&msg);
     }
 
+    updateWatches();
+
     return true;
 }
 
@@ -286,15 +379,18 @@ void PlatformWindows::ff_sleep(const unsigned long ms) {
     Sleep(ms);
 }
 
-void *PlatformWindows::allocate(const unsigned long size, bool align) {
-    return malloc(size);
+void *PlatformWindows::allocate(const ULong size, bool align) {
+    //return malloc(size);
+
+    return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size);
 }
 
 void PlatformWindows::freeMemory(void *memory, bool align) {
-    free(memory);
+    //free(memory);
+    HeapFree(GetProcessHeap(), 0, memory);
 }
 
-void PlatformWindows::clear(void *memory, const unsigned long size) {
+void PlatformWindows::clear(void *memory, const ULong size) {
     memset(memory, 0, size);
 }
 
@@ -401,6 +497,67 @@ bool PlatformWindows::unlockMutex(Mutex &mutex) {
 
     const int result = ReleaseMutex(mutex.data);
     return result != 0;
+}
+
+bool PlatformWindows::loadLibrary(const String name, PluginLibrary& outLibrary) {
+    if (name.isEmpty()) return false;
+
+    const String location = "Plugins/" + name;
+    const String tempLocation = "Plugins/Temp/" + name + "_temp";
+
+    PlatformErrorCode code = PLATFORM_ERROR_FILE_LOCKED;
+    while (code == PLATFORM_ERROR_FILE_LOCKED) {
+        code = copyFile((location + getLibraryExtension()).getAsCharString(), (tempLocation + getLibraryExtension()).getAsCharString(), true);
+        if (code == PLATFORM_ERROR_FILE_LOCKED) {
+            ff_sleep(100);
+        }
+    }
+
+    if (code != PLATFORM_NO_ERROR) {
+        Logger::logError("Failed to copy library " + name + ".");
+        return false;
+    }
+
+    const HMODULE module = LoadLibraryA(tempLocation.getAsCharString());
+    if (!module) {
+        Logger::logError("Windows Failed to load library.");
+        return false;
+    };
+
+    const auto createPlugin = reinterpret_cast<CreatePlugin>(GetProcAddress(module, "createPlugin"));
+
+    if (!createPlugin) {
+        Logger::logError("Windows Failed to get library process address.");
+        return false;
+    }
+
+    outLibrary.plugin = createPlugin();
+    outLibrary.destructor = reinterpret_cast<DestroyPlugin>(GetProcAddress(module, "destroyPlugin"));
+    outLibrary.size = sizeof(HMODULE);
+    outLibrary.data = module;
+    outLibrary.name = name;
+    outLibrary.fileName = name + "_temp" + getLibraryExtension();
+
+    return true;
+}
+
+bool PlatformWindows::unloadLibrary(PluginLibrary& library) {
+    if (library.name.isEmpty() || !library.data) return false;
+
+    library.destructor(library.plugin);
+
+    if (FreeLibrary(static_cast<HMODULE>(library.data)) != 0) {
+        library.data = nullptr;
+        library.size = 0;
+        library.name.destroy();
+        library.fileName.destroy();
+        library.plugin = nullptr;
+        library.destructor = nullptr;
+        return true;
+    }
+
+    Logger::logError("Windows failed to unload library.");
+    return false;
 }
 
 #endif

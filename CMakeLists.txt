@@ -13,6 +13,7 @@ add_subdirectory(Tools)
 add_subdirectory(Engine)
 
 #Build all plugins
+add_subdirectory(Plugins/Sandbox_Library)
 add_subdirectory(Plugins/Vulkan_Renderer)
 
 #Build Sandbox

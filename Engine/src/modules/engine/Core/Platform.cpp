@@ -21,6 +21,14 @@ void Platform::processInputs() const {
     platformState->processInputs(*inputSystemRef);
 }
 
+bool Platform::loadLibrary(const String &name, PluginLibrary &outLibrary) {
+    return platformState->loadLibrary(name, outLibrary);
+}
+
+bool Platform::unloadLibrary(PluginLibrary &library) {
+    return platformState->unloadLibrary(library);
+}
+
 bool Platform::initializeSystem(ISystemConfig *config) {
     if (!platformState) return false;
 
@@ -48,11 +56,11 @@ void Platform::getRequiredExtensions(DynamicArray<const char*>& extensions) {
     platformState->getRequiredExtensions(extensions);
 }
 
-bool Platform::createSurface() const {
-    return platformState->createSurface();
+const char * Platform::getLibraryExtension() {
+    return platformState->getLibraryExtension();
 }
 
-void* Platform::platform_allocate(const unsigned long size, bool align) {
+void* Platform::platform_allocate(const ULong size, bool align) {
     return platformState->allocate(size, align);
 }
 
@@ -60,7 +68,7 @@ void Platform::platform_free(void *memory, bool align) {
     platformState->freeMemory(memory, align);
 }
 
-void Platform::platform_clear(void *memory, const unsigned long size) {
+void Platform::platform_clear(void *memory, const ULong size) {
     platformState->clear(memory, size);
 }
 
@@ -78,6 +86,18 @@ bool Platform::lockMutex(Mutex &mutex) {
 
 bool Platform::unlockMutex(Mutex &mutex) {
     return platformState->unlockMutex(mutex);
+}
+
+bool Platform::registerFileWatch(const char *path, unsigned int &outId) {
+    return platformState->registerFileWatch(path, outId);
+}
+
+bool Platform::unregisterFileWatch(const unsigned int id) {
+    return platformState->unregisterFileWatch(id);
+}
+
+PlatformErrorCode Platform::copyFile(const char *source, const char *destination, const bool overwrite) {
+    return platformState->copyFile(source, destination, overwrite);
 }
 
 void Platform::printConsoleMessage(const char* message, const unsigned char color) {

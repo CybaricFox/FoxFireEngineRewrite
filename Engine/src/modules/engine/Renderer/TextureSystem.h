@@ -87,4 +87,5 @@ public:
     bool writeData(Texture &texture, unsigned offset, unsigned size, const unsigned char *data);
     void wrapTexture(const String &name, unsigned int width, unsigned int height, unsigned int channelCount, bool isTransparent, bool
                             isWritable, bool registerTexture, void *data, Texture &outTexture);
+    bool resizeTexture(Texture &texture, unsigned int width, unsigned int height, bool regenerateData);
 };

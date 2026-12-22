@@ -27,6 +27,7 @@ enum RenderViewMode {
 
 struct RenderSystemConfig : ISystemConfig{
     String appName{};
+    IPlugin* renderPlugin = nullptr;
     int majorVersion = 0;
     int minorVersion = 0;
     int patchVersion = 0;
@@ -62,6 +63,7 @@ public:
     [[nodiscard]] bool rendererHasFlag(RendererConfigFlags flag) const;
 
     void setFlag(RendererConfigFlags flag, bool value) const;
+    void setBackend(IRendererBackend* newBackend) {backend = newBackend;}
 
     [[nodiscard]] bool drawFrame(const RenderPacket &packet);
     void onResize(unsigned short width, unsigned short height);
@@ -102,4 +104,5 @@ public:
     void destroyRenderpass(Renderpass &renderpass) const;
     bool createGeometry(Geometry &geometry, unsigned int vertexSize, unsigned int vertexCount, Vertex *vertices, unsigned int indexSize, unsigned int indexCount, void *indices) const;
     void destroyGeometry(Geometry &geometry) const;
+    void resizeTexture(Texture& texture, unsigned int width, unsigned int height) const;
 };

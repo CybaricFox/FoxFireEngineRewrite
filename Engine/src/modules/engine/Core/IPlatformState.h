@@ -7,6 +7,14 @@
 #include "src/modules/engine/Threads/Mutex.h"
 #include "src/modules/engine/Threads/Thread.h"
 
+enum PlatformErrorCode {
+    PLATFORM_NO_ERROR = 0,
+    PLATFORM_ERROR_UNKNOWN = 1,
+    PLATFORM_ERROR_FILE_NOT_FOUND = 2,
+    PLATFORM_ERROR_FILE_LOCKED = 3,
+    PLATFORM_ERROR_FILE_EXISTS = 4
+};
+
 struct KeyState {
     Buttons button;
     Keys key;
@@ -65,6 +73,8 @@ public:
         mouseInputs.shutdown();
     }
 
+    virtual const char* getLibraryExtension() = 0;
+
     /**
      * @brief Prints a message to console.
      * @param message The message to print
@@ -79,14 +89,13 @@ public:
      */
     virtual void printConsoleError(const char* message, unsigned char color) = 0;
 
-    virtual bool createSurface() = 0;
     virtual double getAbsoluteTime() = 0;
     virtual bool processMessages() = 0;
     virtual void getRequiredExtensions(DynamicArray<const char*>& extensions) = 0;
     virtual void ff_sleep(unsigned long ms) = 0;
-    virtual void *allocate(unsigned long size, bool align) = 0;
+    virtual void *allocate(ULong size, bool align) = 0;
     virtual void freeMemory(void *memory, bool align) = 0;
-    virtual void clear(void *memory, unsigned long size) = 0;
+    virtual void clear(void *memory, ULong size) = 0;
     virtual bool createThread(ThreadFunction threadFunction, void* params, bool autoDetach, Thread& outThread) = 0;
     virtual void destroyThread(Thread& thread) = 0;
     virtual void cancelThread(Thread& thread) = 0;
@@ -98,4 +107,9 @@ public:
     virtual void destroyMutex(Mutex& mutex) = 0;
     virtual bool lockMutex(Mutex& mutex) = 0;
     virtual bool unlockMutex(Mutex& mutex) = 0;
+    virtual bool loadLibrary(String name, PluginLibrary& outContext) = 0;
+    virtual bool unloadLibrary(PluginLibrary &library) = 0;
+    virtual bool registerFileWatch(const char* path, unsigned int& outId) = 0;
+    virtual bool unregisterFileWatch(unsigned int id) = 0;
+    virtual PlatformErrorCode copyFile(const char* source, const char* destination, bool overwrite) = 0;
 };

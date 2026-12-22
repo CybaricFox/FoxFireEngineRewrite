@@ -48,7 +48,7 @@ struct KeymapBinding {
 };
 
 struct KeymapEntry {
-    unsigned int key{};
+    unsigned int key = INVALID_ID_U32;
     KeymapBinding* bindings = nullptr;
 };
 
@@ -83,4 +83,10 @@ public:
       * @return True if this map overrides all other maps or a binding was set to UNSET. False otherwise.
       */
     bool processHold(unsigned int modifierFlags, Keys key);
+
+    /**
+     * @brief Checks if the keymap is corrupted.
+     * @return False is corrupted.
+     */
+    bool validateMap() const;
 };

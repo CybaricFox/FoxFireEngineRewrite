@@ -91,6 +91,8 @@ add_custom_target(SandboxShaders ALL
         DEPENDS ${SPIRV_BINARY_FILES}
 )
 
+file(MAKE_DIRECTORY "${FOXFIRE_OUTPUT_DIR}/Plugins/Temp")
+
 # ---------------------------------------------------------------------------
 # Assets
 # ---------------------------------------------------------------------------

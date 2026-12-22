@@ -26,7 +26,7 @@ class DynamicAllocator {
 private:
     /** @brief The memory available for allocation. Starts after the free list nodes */
     void* memoryBlock = nullptr;
-    unsigned long totalSize = 0;
+    ULong totalSize = 0;
     FreeList freeList{};
 
     ULong getHeaderSize();
@@ -42,16 +42,16 @@ public:
     DynamicAllocator(DynamicAllocator&&) = delete;
     DynamicAllocator& operator=(DynamicAllocator&&) = delete;
 
-    void initialize(unsigned long size, void *memory);
+    void initialize(ULong size, void *memory);
     void shutdown();
 
-    static unsigned long getMemoryRequirement(unsigned long size);
+    static ULong getMemoryRequirement(ULong size);
 
     /**
      * @brief Returns the amount of free space remaining for allocation.
      * @return
      */
-    [[nodiscard]] unsigned long getFreeSpace() const {
+    [[nodiscard]] ULong getFreeSpace() const {
         return freeList.getFreeSpace();
     }
     bool getSizeAndAlignment(void* memory, ULong& outSize, unsigned short& outAlignment);
@@ -63,7 +63,7 @@ public:
      * @param alignment
      * @return Pointer to the memory location.
      */
-    [[nodiscard]] void* allocate(unsigned long size, unsigned short alignment = 1);
+    [[nodiscard]] void* allocate(ULong size, unsigned short alignment = 1);
 
     /**
      * @brief Frees an object in memory.

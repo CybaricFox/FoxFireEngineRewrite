@@ -15,6 +15,7 @@
 #include "IPlatformState.h"
 #include "../Input/InputSystem.h"
 #include "src/defines.h"
+#include "foxfire_export.h"
 
 struct PlatformConfig : ISystemConfig {
     String applicationName{};
@@ -26,7 +27,7 @@ struct PlatformConfig : ISystemConfig {
 /**
  * @brief Handles platform-specific operations.
  */
-class Platform final : public ISystem{
+class FOXFIRE_API Platform final : public ISystem{
 private:
     InputSystem* inputSystemRef = nullptr;
 
@@ -73,6 +74,8 @@ public:
      */
     [[nodiscard]] IPlatformState& getPlatformState() const {return *platformState;}
 
+    static const char* getLibraryExtension();
+
     /**
      * @brief Obtains the number of logical processor cores.
      * @return
@@ -90,6 +93,10 @@ public:
      */
     void processInputs() const;
 
+    static bool loadLibrary(const String &name, PluginLibrary& outLibrary);
+
+    static bool unloadLibrary(PluginLibrary& library);
+
     /**
      * @brief Pauses the application
      * @param ms Time to stay paused
@@ -97,18 +104,12 @@ public:
     static void ff_sleep(unsigned long ms);
 
     /**
-     * @brief Creates render surface from os.
-     * @return False on failure.
-     */
-    [[nodiscard]] bool createSurface() const;
-
-    /**
      * @brief Asks the OS to allocate memory. Avoid calling this. Use FF_Memory instead.
      * @param size size of memory to allocate
      * @param align Whether the memory should be aligned.
      * @return Pointer to the new memory block.
      */
-    static void *platform_allocate(unsigned long size, bool align);
+    static void *platform_allocate(ULong size, bool align);
 
     /**
      * @brief Asks the OS to free memory. Only use this if memory was not allocated by FF_Memory or it will break FF_Memory.
@@ -122,7 +123,7 @@ public:
      * @param memory Pointer to the memory location.
      * @param size size to clear out.
      */
-    static void platform_clear(void* memory, unsigned long size);
+    static void platform_clear(void *memory, ULong size);
 
     static bool createMutex(Mutex& mutex);
     static void destroyMutex(Mutex& mutex);
@@ -132,5 +133,7 @@ public:
     static bool createThread(const ThreadFunction threadFunction, void* params, const bool autoDetach, Thread& outThread) {return platformState->createThread(threadFunction, params, autoDetach, outThread);}
     static void destroyThread(Thread& thread) {platformState->destroyThread(thread);}
     static void pauseThread(Thread& thread, const ULong ms) {platformState->pauseThread(thread, ms);}
-
+    static bool registerFileWatch(const char* path, unsigned int& outId);
+    static bool unregisterFileWatch(unsigned int id);
+    static PlatformErrorCode copyFile(const char *source, const char *destination, bool overwrite);
 };

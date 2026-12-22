@@ -38,12 +38,24 @@ void InputSystem::pushKeymap(Keymap* map) {
         Logger::logError("Cannot push a null keymap into the input system.");
         return;
     }
+    if (!map->validateMap()) {
+        Logger::logError("Input system refused keymap due to memory corruption.");
+        return;
+    }
+
     if (!keymaps.push(map)) {
         Logger::logError("Failed to push keymap");
     }
 }
 
 void InputSystem::pullKeymap() {
+    if (keymaps.getSize() == 1) {
+        keymaps.getData()[0]->destroy();
+        FF_Memory::ff_free<Keymap>(keymaps.getData()[0], GAME);
+        keymaps.pull();
+        return;
+    }
+
     if (!keymaps.pull()) {
         Logger::logError("Failed to pull keymap");
     }
@@ -109,7 +121,7 @@ bool InputSystem::initializeSystem(ISystemConfig *config) {
 
 void InputSystem::shutdownSystem() {
     keymaps.getData()[0]->destroy();
-    FF_Memory::ff_free<Keymap>(keymaps.getData()[0], GAME);
+    FF_Memory::ff_free<Keymap>(keymaps.getData()[0], KEYMAP);
     InputKeymap::destroy();
 
     keymaps.shutdown();

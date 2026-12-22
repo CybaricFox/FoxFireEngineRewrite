@@ -34,12 +34,16 @@
 #endif
 
 #include <pthread.h>
-#include <errno.h>
 #include <sys/sysinfo.h>
 
 #define VK_USE_PLATFORM_XCB_KHR
 #include <vulkan/vulkan.h>
-#include "src/modules/engine/Renderer/Vulkan/VulkanBackend.h"
+
+struct LinuxFileWatch {
+    unsigned int id = INVALID_ID_U32;
+    String filePath{};
+    long lastWriteTime = 0;
+};
 
 class PlatformLinux final : public IPlatformState {
 private:
@@ -50,19 +54,23 @@ private:
     xcb_atom_t wm_protocols{};
     xcb_atom_t wm_delete_win{};
     VkSurfaceKHR surface{};
+    ReusableArray<LinuxFileWatch> watches{};
+
+    Keys translateKeycode(unsigned int keyCode);
+    const char* getLibraryPrefix();
+    void updateWatches();
+    PlatformErrorCode closeHandles(const char *sourceFile, const char *destinationFile, int sourceFD, int destinationFD, PlatformErrorCode code);
 
 public:
     explicit PlatformLinux()
         : IPlatformState(sizeof(PlatformLinux)) {
     }
 
-private:
-    Keys translateKeycode(unsigned int keyCode);
+    [[nodiscard]] xcb_connection_t* getConnection() const {return connection;}
+    xcb_window_t& getWindow() {return window;}
 
-public:
     void printConsoleMessage(const char* message, unsigned char color) override;
     void printConsoleError(const char* message, unsigned char color) override;
-    bool createSurface() override;
     double getAbsoluteTime() override;
     bool processMessages() override;
     void getRequiredExtensions(DynamicArray<const char *> &extensions) override;
@@ -71,9 +79,9 @@ public:
     bool initialize(const String &applicationName, int x, int y, int width, int height) override;
 
     void shutdown() override;
-    void * allocate(const unsigned long size, bool align) override;
+    void * allocate(const ULong size, bool align) override;
     void freeMemory(void *memory, bool align) override;
-    void clear(void *memory, const unsigned long size) override;
+    void clear(void *memory, const ULong size) override;
     int getProcessorCount() override;
     bool createThread(ThreadFunction threadFunction, void* params, bool autoDetach, Thread& outThread) override;
     void destroyThread(Thread &thread) override;
@@ -86,6 +94,12 @@ public:
     void destroyMutex(Mutex &mutex) override;
     bool lockMutex(Mutex &mutex) override;
     bool unlockMutex(Mutex &mutex) override;
+    bool loadLibrary(String name, PluginLibrary &outContext) override;
+    bool unloadLibrary(PluginLibrary &library) override;
+    const char * getLibraryExtension() override;
+    bool registerFileWatch(const char *path, unsigned &outId) override;
+    bool unregisterFileWatch(unsigned id) override;
+    PlatformErrorCode copyFile(const char *source, const char *destination, bool overwrite) override;
 };
 
 #endif

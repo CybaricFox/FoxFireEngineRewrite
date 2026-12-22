@@ -5,6 +5,7 @@
 #pragma once
 #include "src/defines.h"
 #include "src/modules/engine/Memory/FreeList.h"
+#include "foxfire_export.h"
 
 /**
  *  @file RenderBuffer.h
@@ -30,7 +31,7 @@ enum RenderBufferType {
 
 struct IRenderBuffer {};
 
-class RenderBuffer {
+class FOXFIRE_API RenderBuffer {
 private:
     RenderBufferType type = RENDERBUFFER_TYPE_UNKNOWN;
     ULong totalSize = 0;
@@ -44,8 +45,8 @@ public:
     void shutdown();
 
     [[nodiscard]] IRenderBuffer* getInternalBuffer() const {return data;}
-    RenderBufferType getType() const {return type;}
-    ULong getTotalSize() const {return totalSize;}
+    [[nodiscard]] RenderBufferType getType() const {return type;}
+    [[nodiscard]] ULong getTotalSize() const {return totalSize;}
 
     void setInternalBuffer(IRenderBuffer* newData) {data = newData;}
     void setTotalSize(const ULong newSize) {totalSize = newSize;}
