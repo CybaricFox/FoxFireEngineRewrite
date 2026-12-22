@@ -435,6 +435,41 @@ bool Application::startup() {
     ui1Mesh.geometries[0] = &SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(configUI, true);
     ui1Mesh.generation = 0;
 
+    //Create point light entities and directional light
+    state.directionalLight = {
+        {0.8f, 0.8f, 0.8f, 1.0f},
+        {-0.57735f, -0.57735f, -0.57735f, 0.0f}
+    };
+    SystemManager::getSystem<LightSystem>(SYSTEM_TYPE_LIGHT)->addDirectionalLight(&state.directionalLight);
+
+    state.pointLightEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
+    PointLightComponent& pointLightComponent = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[0]);
+    pointLightComponent.pointLight = {
+        {1.0f, 0.0f, 0.0f, 1.0f},
+        {-5.5f, 0.0f, -5.5f, 0.0f},
+        1.0f,
+        0.35f,
+        0.44f
+    };
+    state.pointLightEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
+    PointLightComponent& pointLightComponent1 = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[1]);
+    pointLightComponent1.pointLight = {
+        {0.0f, 1.0f, 0.0f, 1.0f},
+        {5.5f, 0.0f, -5.5f, 0.0f},
+        1.0f,
+        0.35f,
+        0.44f
+    };
+    state.pointLightEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
+    PointLightComponent& pointLightComponent2 = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[2]);
+    pointLightComponent2.pointLight = {
+        {0.0f, 0.0f, 1.0f, 1.0f},
+        {-5.5f, 0.0f, 5.5f, 0.0f},
+        1.0f,
+        0.35f,
+        0.44f
+    };
+
     SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("exit", 0, [](ConsoleCommandContext context){SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(QUIT);});
 
     return true;

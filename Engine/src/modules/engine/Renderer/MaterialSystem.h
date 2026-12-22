@@ -37,8 +37,8 @@ struct MaterialShaderUniformLocations {
     unsigned short model = INVALID_ID_U16;
     unsigned short renderMode = INVALID_ID_U16;
     unsigned short directionalLight = INVALID_ID_U16;
-    unsigned short pointLight0 = INVALID_ID_U16;
-    unsigned short pointLight1 = INVALID_ID_U16;
+    unsigned short pointLights = INVALID_ID_U16;
+    unsigned short pointLightCount = INVALID_ID_U16;
 };
 
 struct UIShaderUniformLocations {
@@ -47,20 +47,6 @@ struct UIShaderUniformLocations {
     unsigned short diffuseColor = INVALID_ID_U16;
     unsigned short diffuseTexture = INVALID_ID_U16;
     unsigned short model = INVALID_ID_U16;
-};
-
-struct DirectionalLight {
-    Vector4f color{};
-    Vector4f direction{}; //ignore w
-};
-
-struct PointLight {
-    Vector4f color{};
-    Vector4f position{}; //ignore w
-    float constant = 1;
-    float linear = 0;
-    float quadratic = 0;
-    float padding = 0;
 };
 
 /**

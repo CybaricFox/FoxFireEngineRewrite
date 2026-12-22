@@ -9,6 +9,7 @@
 #include "Platform.h"
 #include "src/modules/engine/ECS/EntityComponentSystem.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/CameraSystem.h"
+#include "src/modules/engine/ECS/Engine_ECS_Systems/LightSystem.h"
 #include "src/modules/engine/Input/EngineEvents.h"
 #include "src/modules/engine/Input/InputSystem.h"
 #include "src/modules/engine/Library/FoxfireVar.h"
@@ -225,6 +226,10 @@ bool SystemManager::registerEngineSystemsPostBoot(GameInstance &gameInstance, Dy
     }
     if (!registerSystem<FontSystem>(SYSTEM_TYPE_FONT, &gameInstance.config.fontConfig)) {
         Logger::logFatal("Failed to initialize the font system.");
+        return false;
+    }
+    if (!registerSystem<LightSystem>(SYSTEM_TYPE_LIGHT, nullptr)) {
+        Logger::logFatal("Failed to initialize the light system.");
         return false;
     }
 

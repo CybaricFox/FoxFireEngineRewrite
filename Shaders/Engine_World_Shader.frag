@@ -14,6 +14,8 @@ struct point_light {
     float padding;
 };
 
+const int MAX_POINT_LIGHTS = 10;
+
 mat3 TBN;
 
 vec4 Calculate_Directional_Light(directional_light light, vec3 normal, vec3 view_direction);
@@ -35,8 +37,8 @@ layout(location = 0) out vec4 out_color;
 layout(set = 1, binding = 0) uniform localUniformObject {
     vec4 diffuse_color;
     directional_light hard_light;
-    point_light point_light_0;
-    point_light point_light_1;
+    point_light point_lights[MAX_POINT_LIGHTS];
+    int point_light_count;
     float shine;
 } object_ubo;
 
@@ -59,8 +61,11 @@ void main() {
     if(in_mode == 0 || in_mode == 1) {
         vec3 view_direction = normalize(in_dto.view_position - in_dto.frag_position);
         out_color = Calculate_Directional_Light(object_ubo.hard_light, normal, view_direction);
-        out_color += Calculate_Point_Light(object_ubo.point_light_0, normal, in_dto.frag_position, view_direction);
-        out_color += Calculate_Point_Light(object_ubo.point_light_1, normal, in_dto.frag_position, view_direction);
+
+        for(int i = 0; i < object_ubo.point_light_count; i++) {
+            out_color += Calculate_Point_Light(object_ubo.point_lights[i], normal, in_dto.frag_position, view_direction);
+        }
+
     } else if(in_mode == 2) {
         out_color = vec4(abs(normal), 1.0);
     }

@@ -2,6 +2,7 @@
 #include "src/modules/engine/Core/IApplication.h"
 #include "src/modules/engine/Core/Metrics.h"
 #include "src/modules/engine/Core/Consoles/DebugConsole.h"
+#include "src/modules/engine/ECS/Engine_ECS_Systems/LightSystem.h"
 #include "src/modules/engine/Library/Clock.h"
 #include "src/modules/engine/Resources/Skybox.h"
 
@@ -26,6 +27,8 @@ struct ApplicationState : BaseApplicationState {
     double lastUpdateTime = 0;
     Clock renderClock{};
     double lastRenderTime = 0;
+    DirectionalLight directionalLight{};
+    unsigned int pointLightEntities[3]{};
 };
 
 struct ApplicationFrameData {

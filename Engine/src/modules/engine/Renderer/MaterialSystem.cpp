@@ -5,6 +5,8 @@
 #include "MaterialSystem.h"
 
 #include "TextureSystem.h"
+#include "src/modules/engine/ECS/Engine_Components/PointLight.h"
+#include "src/modules/engine/ECS/Engine_ECS_Systems/LightSystem.h"
 #include "src/modules/engine/Resources/ResourceSystem.h"
 
 bool MaterialSystem::createDefaultMaterial() {
@@ -232,8 +234,8 @@ Material & MaterialSystem::acquireMaterial(const MaterialResourceData &newConfig
         materialLocations.model = shaderSystem->getUniformIndex(*shader, "model");
         materialLocations.renderMode = shaderSystem->getUniformIndex(*shader, "mode");
         materialLocations.directionalLight = shaderSystem->getUniformIndex(*shader, "directional_light");
-        materialLocations.pointLight0 = shaderSystem->getUniformIndex(*shader, "point_light_0");
-        materialLocations.pointLight1 = shaderSystem->getUniformIndex(*shader, "point_light_1");
+        materialLocations.pointLights = shaderSystem->getUniformIndex(*shader, "point_lights");
+        materialLocations.pointLightCount = shaderSystem->getUniformIndex(*shader, "point_light_count");
     } else if (uiShaderId == INVALID_ID_U32 && newConfig.shaderName == "Fox_Fire_UI_Shader"){
         uiShaderId = shader->getId();
         uiShaderLocations.projection = shaderSystem->getUniformIndex(*shader, "projection");
@@ -346,34 +348,22 @@ bool MaterialSystem::applyInstance(Material &material, const bool update) const 
                 return false;
             }
 
-            static DirectionalLight directionalLight {
-                {0.8f, 0.8f, 0.8f, 1.0f},
-                {-0.57735f, -0.57735f, -0.57735f, 0.0f}
-            };
-            static PointLight pointLight0 {
-                {0.0f, 1.0f, 0.0f, 1.0f},
-                {-5.5f, 0.0f, -5.5f, 0.0f},
-                1.0f,
-                0.35f,
-                0.44f
-            };
-            static PointLight pointLight1 {
-                {1.0f, 0.0f, 0.0f, 1.0f},
-                {5.5f, 0.0f, -5.5f, 0.0f},
-                1.0f,
-                0.35f,
-                0.44f
-            };
+            LightSystem& lightSystem = *SystemManager::getSystem<LightSystem>(SYSTEM_TYPE_LIGHT);
 
-            if (!shaderSystem->setUniform(materialLocations.directionalLight, &directionalLight)) {
+            DirectionalLight* directionalLight = lightSystem.getDirectionalLight();
+            int pointLightCount = lightSystem.getPointLightCount();
+            const auto pointLights = static_cast<PointLight *>(FF_Memory::ff_allocate_raw(sizeof(PointLight) * 3, ARRAY));
+            lightSystem.getPointLights(pointLights);
+
+            if (!shaderSystem->setUniform(materialLocations.directionalLight, directionalLight)) {
                 Logger::logError("Failed to apply instance material.");
                 return false;
             }
-            if (!shaderSystem->setUniform(materialLocations.pointLight0, &pointLight0)) {
+            if (!shaderSystem->setUniform(materialLocations.pointLights, pointLights)) {
                 Logger::logError("Failed to apply instance material.");
                 return false;
             }
-            if (!shaderSystem->setUniform(materialLocations.pointLight1, &pointLight1)) {
+            if (!shaderSystem->setUniform(materialLocations.pointLightCount, &pointLightCount)) {
                 Logger::logError("Failed to apply instance material.");
                 return false;
             }

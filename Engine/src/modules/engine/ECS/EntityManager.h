@@ -176,6 +176,8 @@ public:
 
                 allocator.free(instance);
 
+                result->onAddComponent(newInstance->id);
+
                 return result;
             }
         }

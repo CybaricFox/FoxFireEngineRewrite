@@ -200,7 +200,7 @@ bool ShaderLoader::load(const String name, Resource &outResource, const String b
                         Logger::logError("Failed parsing shader config. Expected string of size greater than 7: " + fields[0] + "!");
                         return false;
                     }
-                    if (!StringUtils::stringToUChar(fields[0].substringRight(7), uniform.size)) {
+                    if (!StringUtils::stringToUShort(fields[0].substringRight(7), uniform.size)) {
                         Logger::logError("Struct size parsing failed. String could not be converted to UInt!");
                         return false;
                     }

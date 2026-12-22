@@ -27,6 +27,7 @@ struct EntityComponent {
      * @return The copy of this component.
      */
     virtual EntityComponent* copyTo(void* destination) const = 0;
+    virtual void onAddComponent(unsigned int entityId) {}
 };
 
 /**

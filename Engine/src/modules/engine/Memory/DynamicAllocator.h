@@ -12,6 +12,7 @@
 
 #pragma once
 #include "FreeList.h"
+#include "foxfire_export.h"
 
 struct AllocationHeader {
     void* start = nullptr;
@@ -22,7 +23,7 @@ struct AllocationHeader {
  * @brief Memory Allocator for allocating different size objects to one area of memory. It saves a pointer to every
  * allocation and reuses freed space.
  */
-class DynamicAllocator {
+class FOXFIRE_API DynamicAllocator {
 private:
     /** @brief The memory available for allocation. Starts after the free list nodes */
     void* memoryBlock = nullptr;

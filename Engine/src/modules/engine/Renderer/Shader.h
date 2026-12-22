@@ -53,7 +53,7 @@ struct ShaderAttributeConfig {
 
 struct ShaderUniformConfig {
     String name{};
-    unsigned char size = 0;
+    unsigned short size = 0;
     unsigned int location = 0;
     ShaderUniformType type{};
     ShaderScope scope{};

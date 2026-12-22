@@ -6,7 +6,7 @@
 
 #include "../Library/Logger.h"
 #include "src/modules/engine/ECS/Engine_Components/Mesh.h"
-#include "src/modules/engine/ECS/Engine_Components/PointLightComponent.h"
+#include "src/modules/engine/ECS/Engine_Components/PointLight.h"
 #include "src/modules/engine/ECS/Engine_Components/UITextContainer.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/CameraUtils.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/MeshUtils.h"
