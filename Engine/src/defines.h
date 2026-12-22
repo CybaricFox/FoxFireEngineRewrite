@@ -9,12 +9,12 @@
 #define INVALID_ID_U16 65535U
 #define INVALID_ID_U8 255U
 
-#define GIBIBYTES(amount) (amount * 1024 * 1024 * 1024)
-#define MEBIBYTES(amount) (amount * 1024 * 1024)
-#define KIBIBYTES(amount) (amount * 1024)
-#define GIGABYTES(amount) (amount * 1000 * 1000 * 1000)
-#define MEGABYTES(amount) (amount * 1000 * 1000)
-#define KILOBYTES(amount) (amount * 1000)
+#define GIBIBYTES(amount) (amount * 1024ULL * 1024ULL * 1024ULL)
+#define MEBIBYTES(amount) (amount * 1024ULL * 1024ULL)
+#define KIBIBYTES(amount) (amount * 1024ULL)
+#define GIGABYTES(amount) (amount * 1000ULL * 1000ULL * 1000ULL)
+#define MEGABYTES(amount) (amount * 1000ULL * 1000ULL)
+#define KILOBYTES(amount) (amount * 1000ULL)
 
 //Windows
 #if defined(WIN32) || defined(_WIN32) || defined(__WIN32__)
@@ -51,6 +51,6 @@ inline ULong alignMemory(const ULong operand, const ULong granularity) {
     return ((operand + (granularity - 1)) & ~(granularity - 1));
 }
 
-inline MemoryRange getAlignedRange(const unsigned long offset, const unsigned long size, const unsigned long granularity) {
+inline MemoryRange getAlignedRange(const ULong offset, const ULong size, const ULong granularity) {
     return MemoryRange{alignMemory(offset, granularity), alignMemory(size, granularity)};
 }

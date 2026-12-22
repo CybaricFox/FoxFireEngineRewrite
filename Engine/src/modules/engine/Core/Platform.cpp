@@ -60,7 +60,7 @@ const char * Platform::getLibraryExtension() {
     return platformState->getLibraryExtension();
 }
 
-void* Platform::platform_allocate(const unsigned long size, bool align) {
+void* Platform::platform_allocate(const ULong size, bool align) {
     return platformState->allocate(size, align);
 }
 
@@ -68,7 +68,7 @@ void Platform::platform_free(void *memory, bool align) {
     platformState->freeMemory(memory, align);
 }
 
-void Platform::platform_clear(void *memory, const unsigned long size) {
+void Platform::platform_clear(void *memory, const ULong size) {
     platformState->clear(memory, size);
 }
 

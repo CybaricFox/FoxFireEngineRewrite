@@ -79,9 +79,9 @@ public:
     bool initialize(const String &applicationName, int x, int y, int width, int height) override;
 
     void shutdown() override;
-    void * allocate(const unsigned long size, bool align) override;
+    void * allocate(const ULong size, bool align) override;
     void freeMemory(void *memory, bool align) override;
-    void clear(void *memory, const unsigned long size) override;
+    void clear(void *memory, const ULong size) override;
     int getProcessorCount() override;
     bool createThread(ThreadFunction threadFunction, void* params, bool autoDetach, Thread& outThread) override;
     void destroyThread(Thread &thread) override;

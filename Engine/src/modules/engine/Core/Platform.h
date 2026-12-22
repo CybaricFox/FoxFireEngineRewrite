@@ -109,7 +109,7 @@ public:
      * @param align Whether the memory should be aligned.
      * @return Pointer to the new memory block.
      */
-    static void *platform_allocate(unsigned long size, bool align);
+    static void *platform_allocate(ULong size, bool align);
 
     /**
      * @brief Asks the OS to free memory. Only use this if memory was not allocated by FF_Memory or it will break FF_Memory.
@@ -123,7 +123,7 @@ public:
      * @param memory Pointer to the memory location.
      * @param size size to clear out.
      */
-    static void platform_clear(void* memory, unsigned long size);
+    static void platform_clear(void *memory, ULong size);
 
     static bool createMutex(Mutex& mutex);
     static void destroyMutex(Mutex& mutex);

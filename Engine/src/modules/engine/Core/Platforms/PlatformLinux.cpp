@@ -408,7 +408,7 @@ bool PlatformLinux::processMessages() {
                     display,
                     code,
                     0,
-                    code & ShiftMask ? 1 : 0
+                    0
                 );
                 Keys key = translateKeycode(keySym);
 
@@ -603,7 +603,7 @@ void PlatformLinux::shutdown() {
     xcb_destroy_window(connection, window);
 }
 
-void *PlatformLinux::allocate(const unsigned long size, bool align) {
+void *PlatformLinux::allocate(const ULong size, bool align) {
     return malloc(size);
 }
 
@@ -611,7 +611,7 @@ void PlatformLinux::freeMemory(void *memory, bool align) {
     free(memory);
 }
 
-void PlatformLinux::clear(void *memory, const unsigned long size) {
+void PlatformLinux::clear(void *memory, const ULong size) {
     memset(memory, 0, size);
 }
 

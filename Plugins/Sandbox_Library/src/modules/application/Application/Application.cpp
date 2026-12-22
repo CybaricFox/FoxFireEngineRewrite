@@ -175,7 +175,7 @@ void Application::vsyncCommand() const {
 void Application::createBasicKeymap() {
     ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
 
-    auto basicKeymap = FF_Memory::ff_allocate<Keymap>(GAME);
+    auto basicKeymap = FF_Memory::ff_allocate<Keymap>(KEYMAP);
 
     KeymapCallback mCallback = []KeymapLambda{
         const ApplicationState& state = *static_cast<ApplicationState *>(data);

@@ -83,7 +83,7 @@ bool VulkanBackend::recreateSwapchain() {
     return true;
 }
 
-bool VulkanBackend::swapchainAcquireNextImageIndex(const unsigned long timeout, VkSemaphore semaphore, VkFence fence, unsigned int& outImageIndex) {
+bool VulkanBackend::swapchainAcquireNextImageIndex(const ULong timeout, VkSemaphore semaphore, VkFence fence, unsigned int& outImageIndex) {
     const VkResult result = vkAcquireNextImageKHR(vulkanDevice.getLogicalDevice(), vulkanSwapchain.getSwapchain(), timeout, semaphore, fence, &outImageIndex);
 
     if (result == VK_ERROR_OUT_OF_DATE_KHR) {
@@ -389,7 +389,7 @@ bool VulkanBackend::initializeShader(Shader &shader) {
     shader.setGlobalStride();
     shader.setInstanceStride();
 
-    const unsigned long totalBufferSize = shader.getGlobalStride() + (shader.getInstanceStride() * MAX_MATERIAL_COUNT);
+    const ULong totalBufferSize = shader.getGlobalStride() + (shader.getInstanceStride() * MAX_MATERIAL_COUNT);
     backendShader->getUniformBuffer().initialize(RENDERBUFFER_TYPE_UNIFORM, totalBufferSize, true);
     if (!createBuffer(backendShader->getUniformBuffer())) {
         Logger::logError("Failed to create uniform buffer for shader: " + shader.getName());

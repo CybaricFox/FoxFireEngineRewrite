@@ -9,6 +9,7 @@ Keymap::Keymap() {
 
     for (unsigned int i = 0; i < MAX_KEYS; i++) {
         entries[i].key = i;
+        entries[i].bindings = nullptr;
     }
 }
 
@@ -18,7 +19,7 @@ void Keymap::destroy() {
         KeymapBinding* binding = entry.bindings;
         while (binding) {
             KeymapBinding* next = binding->next;
-            FF_Memory::ff_free<KeymapBinding>(binding, GAME);
+            FF_Memory::ff_free<KeymapBinding>(binding, KEYMAP);
             binding = next;
         }
     }
@@ -28,7 +29,7 @@ bool Keymap::hasModifiers(const KeymapBinding &binding, const unsigned int flags
     return binding.modifierFlags == 0 || (flags & binding.modifierFlags) == binding.modifierFlags;
 }
 
-void Keymap::addBinding(Keys key, KeymapBindType type, unsigned int modifierFlags, void *data, std::function<void(Keys key, KeymapBindType type, unsigned int modifierFlags, void *data)> callback, const String &id) {
+void Keymap::addBinding(const Keys key, const KeymapBindType type, const unsigned int modifierFlags, void *data, std::function<void(Keys key, KeymapBindType type, unsigned int modifierFlags, void *data)> callback, const String &id) {
     if (id.isEmpty()) {
         Logger::logError("Key Binding id cannot be empty!");
         return;
@@ -47,7 +48,7 @@ void Keymap::addBinding(Keys key, KeymapBindType type, unsigned int modifierFlag
         node = node->next;
     }
 
-    KeymapBinding* newBinding = FF_Memory::ff_allocate<KeymapBinding>(GAME);
+    KeymapBinding* newBinding = FF_Memory::ff_allocate<KeymapBinding>(KEYMAP);
     newBinding->id = id;
     newBinding->callback = callback;
     newBinding->modifierFlags = modifierFlags;
@@ -70,7 +71,7 @@ void Keymap::removeBinding(const Keys key, const String &id) const {
     while (node) {
         if (node->id == id) {
             previous->next = node->next;
-            FF_Memory::ff_free<KeymapBinding>(node, GAME);
+            FF_Memory::ff_free<KeymapBinding>(node, KEYMAP);
             return;
         }
 
@@ -129,4 +130,16 @@ bool Keymap::processHold(const unsigned int modifierFlags, const Keys key) {
     }
 
     return false;
+}
+
+bool Keymap::validateMap() const {
+    bool result = true;
+    for (unsigned int i = 0; i < MAX_KEYS; i++) {
+        if (entries[i].key != i) {
+            Logger::logError("Possible keymap corruption found at key " + toString(i) + "! Actual Value: " + toString(entries[i].key));
+            result = false;
+        }
+    }
+
+    return result;
 }

@@ -56,7 +56,7 @@ private:
 
     bool hasFlag(const VulkanBuffer& buffer, VkMemoryPropertyFlagBits flag);
     bool recreateSwapchain();
-    bool swapchainAcquireNextImageIndex(unsigned long timeout, VkSemaphore semaphore, VkFence fence, unsigned int& outImageIndex);
+    bool swapchainAcquireNextImageIndex(ULong timeout, VkSemaphore semaphore, VkFence fence, unsigned int& outImageIndex);
     void presentSwapchain();
     void allocateCommandBuffers();
     bool createModule(const VulkanShaderStageConfig &config, VulkanShaderStage &stage);

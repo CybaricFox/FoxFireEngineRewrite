@@ -212,6 +212,10 @@ bool PlatformWindows::initialize(const String &applicationName, const int x, con
     self = this;
 
     instance = GetModuleHandleA(nullptr);
+
+    GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &stdOutputCSBI);
+    GetConsoleScreenBufferInfo(GetStdHandle(STD_ERROR_HANDLE), &stdErrorCSBI);
+
     HICON icon = LoadIcon(instance, IDI_APPLICATION);
     WNDCLASSA wc = {};
     wc.style = CS_DBLCLKS;
@@ -299,6 +303,7 @@ void PlatformWindows::addMouseInput(int x, int y, int z) {
 
 void PlatformWindows::printConsoleMessage(const char *message, const unsigned char color) {
     HANDLE consoleHandle = GetStdHandle(STD_OUTPUT_HANDLE);
+
     if (!(color > 4 || color < 0)) {
         static unsigned char colors[5] = {64, 4, 6, 2, 1};
         SetConsoleTextAttribute(consoleHandle, colors[color]);
@@ -309,10 +314,12 @@ void PlatformWindows::printConsoleMessage(const char *message, const unsigned ch
     const ULong length = strlen(message);
     DWORD written = 0;
     WriteConsoleA(GetStdHandle(STD_OUTPUT_HANDLE), message, length, &written, nullptr);
+    SetConsoleTextAttribute(consoleHandle, stdOutputCSBI.wAttributes);
 }
 
 void PlatformWindows::printConsoleError(const char* message, const unsigned char color) {
     HANDLE consoleHandle = GetStdHandle(STD_ERROR_HANDLE);
+
     if (!(color > 4 || color < 0)) {
         static unsigned char colors[5] = {64, 4, 6, 2, 1};
         SetConsoleTextAttribute(consoleHandle, colors[color]);
@@ -323,6 +330,7 @@ void PlatformWindows::printConsoleError(const char* message, const unsigned char
     const ULong length = strlen(message);
     DWORD written = 0;
     WriteConsoleA(GetStdHandle(STD_ERROR_HANDLE), message, length, &written, nullptr);
+    SetConsoleTextAttribute(consoleHandle, stdErrorCSBI.wAttributes);
 }
 
 double PlatformWindows::getAbsoluteTime() {
@@ -371,15 +379,18 @@ void PlatformWindows::ff_sleep(const unsigned long ms) {
     Sleep(ms);
 }
 
-void *PlatformWindows::allocate(const unsigned long size, bool align) {
-    return malloc(size);
+void *PlatformWindows::allocate(const ULong size, bool align) {
+    //return malloc(size);
+
+    return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size);
 }
 
 void PlatformWindows::freeMemory(void *memory, bool align) {
-    free(memory);
+    //free(memory);
+    HeapFree(GetProcessHeap(), 0, memory);
 }
 
-void PlatformWindows::clear(void *memory, const unsigned long size) {
+void PlatformWindows::clear(void *memory, const ULong size) {
     memset(memory, 0, size);
 }
 

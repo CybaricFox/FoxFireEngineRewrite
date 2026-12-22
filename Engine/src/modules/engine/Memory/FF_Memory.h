@@ -45,6 +45,7 @@ enum MemoryTag {
     SYSTEM_FONT,
     ENGINE, //Allocations tied to the Engine
     PLUGIN, //Allocations for plugins
+    KEYMAP, //Allocation for keymaps
     MAX_TAGS
 };
 
@@ -52,12 +53,12 @@ enum MemoryTag {
  * @brief Structure of data that contains information about allocations.
  */
 struct MemoryStats {
-    unsigned long totalAllocated = 0;
-    unsigned long taggedAllocations[MAX_TAGS]{};
+    ULong totalAllocated = 0;
+    ULong taggedAllocations[MAX_TAGS]{};
 };
 
 struct MemoryConfig : ISystemConfig{
-    unsigned long totalAllocationSize = 0;
+    ULong totalAllocationSize = 0;
 };
 
 class FOXFIRE_API FF_Memory final : public ISystem{
@@ -66,12 +67,12 @@ private:;
 
     MemoryStats memoryData{};
     MemoryConfig config{};
-    unsigned long allocationCount = 0;
-    unsigned long allocationMemoryRequirement = 0;
+    ULong allocationCount = 0;
+    ULong allocationMemoryRequirement = 0;
     DynamicAllocator allocator{};
     Mutex allocationMutex{};
 
-    static String getStringFromTag(unsigned long tag);
+    static String getStringFromTag(ULong tag);
     static String getUnitForSize(ULong size, float& outAmount);
 
 public:
@@ -83,7 +84,7 @@ public:
      * @param size Size of the memory.
      * @return
      */
-    static void* ff_clear(void* block, unsigned long size);
+    static void* ff_clear(void *block, ULong size);
 
     /**
      * @brief Copies the data from a memory location to another.
@@ -92,7 +93,7 @@ public:
      * @param size Size of the memory.
      * @return Pointer to the new location.
      */
-    static void* ff_copy(void* destination, const void* source, unsigned long size);
+    static void* ff_copy(void *destination, const void *source, ULong size);
 
     /**
      * @brief Moves the data from a memory location to another.
@@ -101,7 +102,7 @@ public:
      * @param size Size of the memory.
      * @return Pointer to the new location.
      */
-    static void* ff_move(void* destination, const void* source, unsigned long size);
+    static void* ff_move(void *destination, const void *source, ULong size);
 
     /**
      * @brief Sets memory at the location.
@@ -110,7 +111,7 @@ public:
      * @param size Size of the memory.
      * @return Pointer to the memory location.
      */
-    static void* ff_set(void* destination, int value, unsigned long size);
+    static void* ff_set(void *destination, int value, ULong size);
 
     /**
      * @brief Creates a chart containing data on memory allocations.
@@ -127,7 +128,7 @@ public:
      * @brief Gets the number of allocations that are currently stored in memory.
      * @return
      */
-    static unsigned long getAllocationCount();
+    static ULong getAllocationCount();
     static bool isInitialized(){return memorySystem != nullptr;}
     static void reportAllocation(ULong size, MemoryTag tag);
     static void removeReport(ULong size, MemoryTag tag);
@@ -139,7 +140,7 @@ public:
      * @param alignment
      * @return Pointer to the memory location.
      */
-    static void* ff_allocate_raw(unsigned long size, MemoryTag tag, unsigned short alignment = 1);
+    static void* ff_allocate_raw(ULong size, MemoryTag tag, unsigned short alignment = 1);
 
     /**
      * @brief Frees memory.
@@ -148,7 +149,7 @@ public:
      * @param tag The type of memory.
      * @param alignment
      */
-    static void ff_free_raw(void* block, unsigned long size, MemoryTag tag, unsigned short alignment = 1);
+    static void ff_free_raw(void *block, ULong size, MemoryTag tag, unsigned short alignment = 1);
 
     /**
      * @brief Allocates memory and creates a class.

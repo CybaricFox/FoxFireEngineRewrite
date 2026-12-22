@@ -34,6 +34,8 @@ private:
     double clockFrequency = 0;
     LARGE_INTEGER startTime{};
     ReusableArray<WindowsFileWatch> watches{};
+    CONSOLE_SCREEN_BUFFER_INFO stdOutputCSBI{};
+    CONSOLE_SCREEN_BUFFER_INFO stdErrorCSBI{};
 
     void setupClock();
     void updateWatches();
@@ -59,9 +61,9 @@ public:
     void getRequiredExtensions(DynamicArray<const char*>& extensions) override;
     void ff_sleep(unsigned long ms) override;
 
-    void *allocate(unsigned long size, bool align) override;
+    void *allocate(ULong size, bool align) override;
     void freeMemory(void *memory, bool align) override;
-    void clear(void *memory, unsigned long size) override;
+    void clear(void *memory, ULong size) override;
     int getProcessorCount() override;
 
     bool createThread(ThreadFunction threadFunction, void *params, bool autoDetach, Thread &outThread) override;

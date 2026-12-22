@@ -12,7 +12,7 @@
 
 FF_Memory* FF_Memory::memorySystem = nullptr;
 
-String FF_Memory::getStringFromTag(const unsigned long tag) {
+String FF_Memory::getStringFromTag(const ULong tag) {
     switch (tag) {
         case 0: return "UNKNOWN";
         case 1: return "GAME";
@@ -36,6 +36,7 @@ String FF_Memory::getStringFromTag(const unsigned long tag) {
         case 19: return "SYSTEM_FONT";
         case 20: return "ENGINE";
         case 21: return "PLUGIN";
+        case 22: return "KEYMAP";
         default: return " ";
     }
 }
@@ -66,10 +67,10 @@ bool FF_Memory::getSizeAndAlignment(void *memory, ULong &size, unsigned short &a
 
 FF_Memory *FF_Memory::initialize(ISystemConfig *systemConfig) {
     MemoryConfig& newConfig = *reinterpret_cast<MemoryConfig *>(systemConfig);
-    constexpr unsigned long systemMemoryRequirement = sizeof(FF_Memory);
-    const unsigned long allocationRequirement = DynamicAllocator::getMemoryRequirement(newConfig.totalAllocationSize);
+    constexpr ULong systemMemoryRequirement = sizeof(FF_Memory);
+    const ULong allocationRequirement = DynamicAllocator::getMemoryRequirement(newConfig.totalAllocationSize);
 
-    void* memory = Platform::platform_allocate(systemMemoryRequirement + allocationRequirement, false);
+    void* memory = Platform::platform_allocate(systemMemoryRequirement + allocationRequirement, true);
     if (!memory) {
         Logger::logFatal("Memory system failed to allocate.");
         return nullptr;
@@ -122,7 +123,7 @@ void FF_Memory::removeReport(const ULong size, const MemoryTag tag) {
 }
 
 //ff_set should set the memory block to the beginning, but just in case, REMEMBER TO ZERO MEMORY IN OWNER IF HEAP CORRUPTION OCCURS!!!
-void FF_Memory::ff_free_raw(void *block, const unsigned long size, const MemoryTag tag, unsigned short alignment) {
+void FF_Memory::ff_free_raw(void *block, const ULong size, const MemoryTag tag, unsigned short alignment) {
     if (!block) return;
     if (!memorySystem) {
         Logger::logError("ff_free called after memory system was destroyed!");
@@ -171,20 +172,20 @@ void FF_Memory::ff_free_raw(void *block, const unsigned long size, const MemoryT
     Platform::unlockMutex(memorySystem->allocationMutex);
 }
 
-void * FF_Memory::ff_clear(void *block, const unsigned long size) {
+void * FF_Memory::ff_clear(void *block, const ULong size) {
     Platform::platform_clear(block, size);
     return block;
 }
 
-void * FF_Memory::ff_copy(void *destination, const void *source, const unsigned long size) {
+void * FF_Memory::ff_copy(void *destination, const void *source, const ULong size) {
     return memcpy(destination, source, size);
 }
 
-void * FF_Memory::ff_move(void *destination, const void *source, const unsigned long size) {
+void * FF_Memory::ff_move(void *destination, const void *source, const ULong size) {
     return memmove(destination, source, size);
 }
 
-void * FF_Memory::ff_set(void *destination, const int value, const unsigned long size) {
+void * FF_Memory::ff_set(void *destination, const int value, const ULong size) {
     return memset(destination, value, size);
 }
 
@@ -251,7 +252,7 @@ void FF_Memory::shutdownSystem() {
     }
 }
 
-unsigned long FF_Memory::getAllocationCount() {
+ULong FF_Memory::getAllocationCount() {
     if (memorySystem) {
         return memorySystem->allocationCount;
     }
@@ -259,7 +260,7 @@ unsigned long FF_Memory::getAllocationCount() {
     return 0;
 }
 
-void * FF_Memory::ff_allocate_raw(const unsigned long size, const MemoryTag tag, unsigned short alignment) {
+void * FF_Memory::ff_allocate_raw(const ULong size, const MemoryTag tag, unsigned short alignment) {
     if (tag == UNKNOWN) {
         Logger::logWarn("Allocate called with Unknown tag. Add a tag for this allocation!");
     }
