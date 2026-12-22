@@ -115,7 +115,7 @@ public:
 
     static JobSystem& getInstance() {return *instance;}
 
-    void update();
+    bool updateSystem(FrameData& frameData) override;
     void submit(JobContext jobContext);
 
     template <typename P, typename R>

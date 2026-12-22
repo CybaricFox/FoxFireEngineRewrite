@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "FrameData.h"
 #include "src/defines.h"
 
 /**
@@ -58,5 +59,5 @@ public:
 
     virtual bool initializeSystem(ISystemConfig* systemConfig) = 0;
     virtual void shutdownSystem() = 0;
-    virtual bool updateSystem(float deltaTime) {return true;}
+    virtual bool updateSystem(FrameData& frameData) {return true;}
 };

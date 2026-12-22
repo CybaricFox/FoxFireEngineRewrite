@@ -1,4 +1,5 @@
 #pragma once
+#include "src/modules/engine/Core/Engine.h"
 #include "src/modules/engine/Core/IApplication.h"
 #include "src/modules/engine/Core/Metrics.h"
 #include "src/modules/engine/Core/Consoles/DebugConsole.h"
@@ -7,7 +8,6 @@
 #include "src/modules/engine/Resources/Skybox.h"
 
 struct ApplicationState : BaseApplicationState {
-    float deltaTime = 0;
     unsigned int worldCamera = INVALID_ID_U32;
     unsigned short width = 0;
     unsigned short height = 0;
@@ -32,46 +32,53 @@ struct ApplicationState : BaseApplicationState {
 };
 
 struct ApplicationFrameData {
-    DynamicArray<GeometryRenderData>* worldGeometries = nullptr;
+    DynamicArray<GeometryRenderData> worldGeometries{};
+
+    ApplicationFrameData() {
+        worldGeometries.initialize(512);
+    }
+    ~ApplicationFrameData() {
+        if (worldGeometries.getCapacity() != 0) {
+            worldGeometries.shutdown();
+        }
+    }
 };
 
 class Application final : public IApplication {
 private:
-    ApplicationFrameData frameData{};
     bool bSceneLoaded = false;
-    LinearAllocator frameAllocator{};
 
-    void loadScene();
-    void unloadScene();
-    bool configureRenderViews();
+    void loadScene(const GameInstance &instance);
+    void unloadScene(const GameInstance &instance);
+    bool configureRenderViews(GameInstance &instance);
     void toggleVsync() const;
     void onVsyncChanged(const String &name) const;
     void vsyncCommand() const;
-    void createBasicKeymap();
+    void createBasicKeymap(Engine &engine);
 
 public:
     Application() {
         setSize(sizeof(Application));
         setStateSize(sizeof(ApplicationState));
     }
-    void shutdown() override;
+    void shutdown(GameInstance &instance, FrameData &frameData) override;
 
     Event<void> swapTextureEvent{};
     Event<void> loadSceneEvent{};
     Event<void> unloadSceneEvent{};
 
-    bool startup() override;
-    bool update(float deltaTime) override;
+    bool startup(GameInstance &instance) override;
+    bool update(GameInstance &instance, FrameData &frameData) override;
 
-    bool initialize(DynamicArray<PluginLibrary> &plugins, GameInstance* instance, Metrics* newMetrics) override;
+    bool initialize(DynamicArray<PluginLibrary> &plugins, GameInstance *instance, Metrics *newMetrics) override;
 
     void reloadStart() override;
     void reloadFinish() override;
 
-    bool boot() override;
+    bool boot(GameInstance& instance) override;
 
-    bool render(float deltaTime, RenderPacket& packet) override;
-    bool resize(unsigned short newWidth, unsigned short newHeight) override;
+    bool render(GameInstance &instance, FrameData &frameData, RenderPacket &packet) override;
+    bool resize(GameInstance &instance, unsigned short newWidth, unsigned short newHeight) override;
 };
 
 

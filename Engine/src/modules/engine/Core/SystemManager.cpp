@@ -73,6 +73,17 @@ void SystemManager::shutdown(GameInstance& gameInstance, DynamicArray<PluginLibr
     instance = nullptr;
 }
 
+bool SystemManager::update(FrameData &frameData) const {
+    for (unsigned int i = 1; i < MAX_SYSTEM_TYPE_COUNT; i++) {
+        if (systems[i] == nullptr) continue;
+        if (!systems[i]->updateSystem(frameData)) {
+            Logger::logError("Failed to update system " + toString(i));
+        }
+    }
+
+    return true;
+}
+
 bool SystemManager::registerEngineSystemsPreBoot(const GameInstance &gameInstance, DynamicArray<PluginLibrary> &plugins) {
     if (!registerSystem<EngineEvents>(SYSTEM_TYPE_EVENTS, nullptr)) {
         Logger::logFatal("Failed to register engine events!");

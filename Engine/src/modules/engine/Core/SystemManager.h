@@ -8,6 +8,7 @@
 #include "src/modules/engine/Memory/LinearAllocator.h"
 #include "src/defines.h"
 #include "foxfire_export.h"
+#include "FrameData.h"
 #include "IPlugin.h"
 
 /**
@@ -40,7 +41,7 @@ public:
     requires std::derived_from<T, ISystem>
     static T* getSystem(const unsigned short type){return reinterpret_cast<T *>(instance->systems[type]);}
 
-    bool update(unsigned int deltaTime);
+    bool update(FrameData &frameData) const;
 
     bool registerEngineSystemsPreBoot(const GameInstance &gameInstance, DynamicArray<PluginLibrary>& plugins);
     bool registerEngineSystemsPostBoot(GameInstance &gameInstance, DynamicArray<PluginLibrary>& plugins);

@@ -237,7 +237,7 @@ void RenderSystem::setFlag(const RendererConfigFlags flag, const bool value) con
     backend->setFlag(flag, value);
 }
 
-bool RenderSystem::drawFrame(const RenderPacket& packet) {
+bool RenderSystem::drawFrame(const RenderPacket& packet, FrameData& frameData) {
     backend->incrementFrameNumber();
 
     if (bIsCurrentlyResizing) {
@@ -259,7 +259,7 @@ bool RenderSystem::drawFrame(const RenderPacket& packet) {
         }
     }
 
-    if (!backend->beginFrame(packet.deltaTime)) {
+    if (!backend->beginFrame(frameData)) {
         return true;
     }
 
@@ -272,7 +272,7 @@ bool RenderSystem::drawFrame(const RenderPacket& packet) {
         }
     }
 
-    const bool result = backend->endFrame(packet.deltaTime);
+    const bool result = backend->endFrame(frameData);
     if (!result) {
         Logger::logError("Failed to end frame!");
         return false;

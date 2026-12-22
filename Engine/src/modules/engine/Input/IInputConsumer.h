@@ -24,7 +24,6 @@ class FOXFIRE_API IInputConsumer {
 protected:
     UIText entry{};
 
-
     virtual bool execute() = 0;
     virtual void exit() = 0;
 

@@ -65,7 +65,7 @@ public:
     void setFlag(RendererConfigFlags flag, bool value) const;
     void setBackend(IRendererBackend* newBackend) {backend = newBackend;}
 
-    [[nodiscard]] bool drawFrame(const RenderPacket &packet);
+    [[nodiscard]] bool drawFrame(const RenderPacket &packet, FrameData &frameData);
     void onResize(unsigned short width, unsigned short height);
     bool buildPacket(IRenderView *renderView, void *meshData, RenderViewPacket &packet, LinearAllocator &allocator);
 

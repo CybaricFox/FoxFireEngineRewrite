@@ -28,7 +28,7 @@ void Engine::startup()
 
     Logger::logInfo("Beginning startup sequence");
 
-    if (!application->startup()) {
+    if (!application->startup(gameInstance)) {
         Logger::logFatal("Application failed to start up!");
         return;
     }
@@ -72,26 +72,28 @@ void Engine::run() {
             const double deltaTime = currentTime - lastTime;
             const double frameStartTime = Platform::getAbsoluteTime();
 
-            //Updates jobs
-            SystemManager::getSystem<JobSystem>(SYSTEM_TYPE_JOB)->update();
+            frameData.totalTime = currentTime;
+            frameData.deltaTime = static_cast<float>(deltaTime);
+            frameAllocator.freeAll();
+
+            systemManager.update(frameData);
 
             engineMetrics.update(elapsedTime);
 
-            if (!application->update(static_cast<float>(deltaTime))) {
+            if (!application->update(gameInstance, frameData)) {
                 Logger::logFatal("Game update tick failed!");
                 bIsRunning = false;
             }
 
             RenderPacket packet{};
-            packet.deltaTime = static_cast<float>(deltaTime);
 
-            if (!application->render(static_cast<float>(deltaTime), packet)) {
+            if (!application->render(gameInstance, frameData, packet)) {
                 Logger::logFatal("Render tick failed!");
                 bIsRunning = false;
                 break;
             }
 
-            if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->drawFrame(packet)) {
+            if (!SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->drawFrame(packet, frameData)) {
                 Logger::logFatal("Failed to draw frame!");
                 bIsRunning = false;
             }
@@ -119,7 +121,7 @@ void Engine::run() {
 
             //Handle input at the end
             //Must be update -> processInputs or key state wont be tracked correctly
-            SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->update(deltaTime);
+            SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->update(frameData);
             SystemManager::getSystem<Platform>(SYSTEM_TYPE_PLATFORM)->processInputs();
 
             //Update last time
@@ -131,13 +133,22 @@ void Engine::run() {
 }
 
 void Engine::resize(const unsigned short newWidth, const unsigned short newHeight) {
-    application->resize(newWidth, newHeight);
+    application->resize(gameInstance, newWidth, newHeight);
 
     SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->onResize(newWidth, newHeight);
 }
 
 unsigned int Engine::getWindowAttachmentCount() const {
     return SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->getWindowAttachmentCount();
+}
+
+bool Engine::boot() {
+    if (!application) {
+        Logger::logFatal("Cannot boot! Application is null!");
+        return false;
+    }
+
+    return application->boot(gameInstance);
 }
 
 Engine::Engine()
@@ -162,7 +173,7 @@ Engine::Engine()
 }
 
 void Engine::destroyApplication() {
-    application->shutdown();
+    application->shutdown(gameInstance, frameData);
 
     FF_Memory::ff_free<IApplication>(application, GAME, application->getSize());
     application = nullptr;
@@ -179,7 +190,7 @@ void Engine::initialize() {
         return;
     }
 
-    Logger::logInfo("Initializing Game");
+    Logger::logInfo("Initializing Application");
 
     if (!application->initialize(plugins, &gameInstance, &engineMetrics)) {
         Logger::logFatal("Failed to initialize game!");
@@ -195,7 +206,13 @@ void Engine::initialize() {
     }
 
     //Setup configs
-    application->boot();
+    application->boot(gameInstance);
+
+    frameAllocator.initialize(gameInstance.config.frameAllocatorSize);
+    frameData.frameAllocator = &frameAllocator;
+    if (gameInstance.config.applicationFrameDataSize > 0) {
+        frameData.applicationFrameData = FF_Memory::ff_allocate_raw(gameInstance.config.applicationFrameDataSize, GAME);
+    }
 
     if (!systemManager.registerEngineSystemsPostBoot(gameInstance, plugins)) {
         Logger::logFatal("Failed to register systems post-boot.");
@@ -210,6 +227,10 @@ Engine::~Engine() {
 
     destroyApplication();
 
+    frameAllocator.shutdown();
+    frameData.frameAllocator = nullptr;
+    FF_Memory::ff_free_raw(frameData.applicationFrameData, gameInstance.config.applicationFrameDataSize, GAME);
+
     FF_Memory::ff_free_recursive<BitmapFontConfig>(gameInstance.config.fontConfig.bitmapFontConfigs, ARRAY, gameInstance.config.fontConfig.defaultBitmapFontCount);
     FF_Memory::ff_free_recursive<SystemFontConfig>(gameInstance.config.fontConfig.systemFontConfigs, ARRAY, gameInstance.config.fontConfig.defaultSystemFontCount);
 
@@ -222,7 +243,6 @@ Engine::~Engine() {
 void Engine::setApplication(IApplication* newApplication) {
     //For hot reloading
     if (application) {
-        newApplication->setGameInstance(&instance->gameInstance);
         newApplication->setMetrics(&instance->engineMetrics);
     }
 

@@ -1557,9 +1557,7 @@ void VulkanBackend::setVersion(const int majorV, const int minorV, const int pat
     patchVersion = patchV;
 }
 
-bool VulkanBackend::beginFrame(const float deltaTime) {
-    vulkanContext.deltaTime = deltaTime;
-
+bool VulkanBackend::beginFrame(FrameData& frameData) {
     if (vulkanSwapchain.isRecreatingSwapchain()) {
         VkResult result = vkDeviceWaitIdle(vulkanDevice.getLogicalDevice());
         if (!VulkanUtils::vulkanCheck(result)) {
@@ -1606,7 +1604,7 @@ bool VulkanBackend::beginFrame(const float deltaTime) {
     return true;
 }
 
-bool VulkanBackend::endFrame(const float deltaTime) {
+bool VulkanBackend::endFrame(FrameData& frameData) {
     vulkanContext.getCurrentCommandBuffer().endCommandBuffer();
 
     //make sure the previous fence cannot grab this new frame

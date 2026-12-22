@@ -24,7 +24,6 @@ struct VulkanContext {
     DynamicArray<VkFence*> imagesInFlight{};
     RenderBuffer vertexBuffer{};
     RenderBuffer indexBuffer{};
-    float deltaTime = 0.0f;
     ReusableArray<GeometryData> geometries{};
     RenderTarget worldRenderTargets[3]{};
     bool bIsMultithreaded = false;

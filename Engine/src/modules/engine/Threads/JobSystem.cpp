@@ -194,18 +194,18 @@ void JobSystem::shutdownSystem() {
     instance = nullptr;
 }
 
-void JobSystem::update() {
-    if (!bIsRunning) return;
+bool JobSystem::updateSystem(FrameData& frameData) {
+    if (!bIsRunning) return false;
 
     processQueue(highPriorityQueue, highPriorityMutex);
     processQueue(mediumPriorityQueue, mediumPriorityMutex);
     processQueue(lowPriorityQueue, lowPriorityMutex);
 
-    for (unsigned short i = 0; i < MAX_JOB_RESULTS; i++) {
+    for (auto& pendingResult : pendingResults) {
         if (!Platform::lockMutex(resultMutex)) {
             Logger::logError("Failed to lock result mutex");
         }
-        const JobResultEntry entry = pendingResults[i];
+        const JobResultEntry entry = pendingResult;
         if (!Platform::unlockMutex(resultMutex)) {
             Logger::logError("Failed to unlock result mutex");
         }
@@ -220,13 +220,15 @@ void JobSystem::update() {
             if (!Platform::lockMutex(resultMutex)) {
                 Logger::logError("Failed to lock result mutex");
             }
-            FF_Memory::ff_clear(&pendingResults[i], sizeof(JobResultEntry));
-            pendingResults[i].id = INVALID_ID_U16;
+            FF_Memory::ff_clear(&pendingResult, sizeof(JobResultEntry));
+            pendingResult.id = INVALID_ID_U16;
             if (!Platform::unlockMutex(resultMutex)) {
                 Logger::logError("Failed to unlock result mutex");
             }
         }
     }
+
+    return true;
 }
 
 void JobSystem::submit(JobContext jobContext) {

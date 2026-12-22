@@ -15,6 +15,7 @@
 #include "../Library/Clock.h"
 #include "GameInstance.h"
 #include "foxfire_export.h"
+#include "FrameData.h"
 #include "IApplication.h"
 #include "IPlugin.h"
 #include "Metrics.h"
@@ -36,6 +37,9 @@ private:
     FileHandler logHandler{};
 
     static IApplication* application;
+
+    LinearAllocator frameAllocator{};
+    FrameData frameData{};
 
     /** @brief Whether the engine is running correctly. */
     bool bIsRunning = false;
@@ -85,14 +89,7 @@ protected:
      * @brief Sets up configs needed to initialize systems. Runs after memory initialization but before initialize();
      * @return
      */
-     [[nodiscard]] bool boot() const {
-        if (!application) {
-            Logger::logFatal("Cannot boot! Application is null!");
-            return false;
-        }
-
-        return application->boot();
-    }
+     [[nodiscard]] bool boot();
 
 public:
     explicit Engine();
@@ -106,6 +103,10 @@ public:
     static ULong getApplicationStateSize() {return application->getStateSize();}
     static PluginLibrary& getApplicationLibrary() {return instance->plugins[0];}
     static IApplication* getApplication() {return application;}
+    static Engine& getEngine() {return *instance;}
+
+    FrameData& getFrameData() {return frameData;}
+    GameInstance& getGameInstance() {return gameInstance;}
 
     /**
      * @brief Sets the engine pointer. Do not call manually.

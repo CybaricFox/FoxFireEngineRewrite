@@ -33,8 +33,6 @@ enum Buttons{
  */
 class FOXFIRE_API InputSystem final : public ISystem{
 private:
-    EngineEvents* engineEvents = nullptr;
-
     /** @brief Pressed state of each key. True is pressed. False is not pressed. */
     bool keyboardState[256]{};
     /** @brief The state of the key on the last frame. */
@@ -81,19 +79,14 @@ protected:
 public:
     explicit InputSystem(const ULong size)
        : ISystem(size) {
-        engineEvents = SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS);
-
-        if (engineEvents == nullptr) {
-            Logger::logFatal("Input system requires Engine Events System to be load prior.");
-            throw;
-        }
     }
 
     /**
      * @brief Called once each frame
-     * @param deltaTime Time this frame took.
+     * @param frameData
+     * @param frameData
      */
-    void update(double deltaTime);
+    void update(FrameData &frameData);
     bool initializeSystem(ISystemConfig* config) override;
     void shutdownSystem() override;
 

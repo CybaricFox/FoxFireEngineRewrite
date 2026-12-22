@@ -53,7 +53,7 @@ public:
     virtual bool isMultithreaded() = 0;
     virtual unsigned char getWindowAttachmentCount() = 0;
     [[nodiscard]] virtual bool hasFlag(RendererConfigFlags flag) const = 0;
-    ULong getSize() const {return size;}
+    [[nodiscard]] ULong getSize() const {return size;}
     /**
      * @brief Increments the frame number.
      */
@@ -74,17 +74,17 @@ public:
 
     /**
      * @brief Runs at the start of the frame
-     * @param deltaTime time this frame took
+     * @param frameData
      * @return false on failure
      */
-    virtual bool beginFrame(float deltaTime) = 0;
+    virtual bool beginFrame(FrameData& frameData) = 0;
 
     /**
      * @brief Runs at the end of the frame
-     * @param deltaTime time this frame took
+     * @param frameData
      * @return false on failure
      */
-    virtual bool endFrame(float deltaTime) = 0;
+    virtual bool endFrame(FrameData& frameData) = 0;
 
     /**
      * @brief Resizes the window

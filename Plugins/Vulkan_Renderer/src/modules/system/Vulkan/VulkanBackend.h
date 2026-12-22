@@ -223,8 +223,8 @@ public:
     void resetViewport() override;
     void resetScissor() override;
 
-    bool beginFrame(float deltaTime) override;
-    bool endFrame(float deltaTime) override;
+    bool beginFrame(FrameData& frameData) override;
+    bool endFrame(FrameData& frameData) override;
 
     void createTexture(const unsigned char *pixels, Texture &texture) override;
     void destroyTexture(Texture &texture) override;

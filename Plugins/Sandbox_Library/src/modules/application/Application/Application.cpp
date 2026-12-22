@@ -4,6 +4,7 @@
 
 #include "Application.h"
 
+#include "src/modules/engine/Core/Engine.h"
 #include "src/modules/engine/Core/MasterConsole.h"
 #include "src/modules/engine/ECS/EntityComponentSystem.h"
 #include "src/modules/engine/ECS/Engine_Components/UITextContainer.h"
@@ -18,12 +19,12 @@
 
 static constexpr float moveSpeed = 50.0f;
 
-void Application::loadScene() {
+void Application::loadScene(const GameInstance& instance) {
     if (!bSceneLoaded) {
         Logger::logDebug("Loading models");
         bSceneLoaded = true;
 
-        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
 
         if (!MeshUtils::loadMeshFromResource("Maxwell", state.maxwell)) {
             Logger::logError("Failed to load Maxwell.");
@@ -31,22 +32,22 @@ void Application::loadScene() {
     }
 }
 
-void Application::unloadScene() {
+void Application::unloadScene(const GameInstance& instance) {
     if (bSceneLoaded) {
         Logger::logDebug("Unloading models");
 
-        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
 
         MeshUtils::unloadMesh(state.maxwell);
         bSceneLoaded = false;
     }
 }
 
-bool Application::configureRenderViews() {
-    gameInstance->config.renderViews.initialize(4);
+bool Application::configureRenderViews(GameInstance& instance) {
+    instance.config.renderViews.initialize(4);
 
     //Load render views
-    RenderViewConfig& worldConfig = *gameInstance->config.renderViews.emplace();
+    RenderViewConfig& worldConfig = *instance.config.renderViews.emplace();
     worldConfig.type = RENDER_VIEW_WORLD;
     worldConfig.width = 0;
     worldConfig.height = 0;
@@ -75,7 +76,7 @@ bool Application::configureRenderViews() {
     worldAttachment2.bPresentAfter = false;
     worldPassConfig.renderTargetCount = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->getWindowAttachmentCount();
 
-    RenderViewConfig& uiConfig = *gameInstance->config.renderViews.emplace();
+    RenderViewConfig& uiConfig = *instance.config.renderViews.emplace();
     uiConfig.type = RENDER_VIEW_UI;
     uiConfig.width = 0;
     uiConfig.height = 0;
@@ -98,7 +99,7 @@ bool Application::configureRenderViews() {
     uiAttachment.bPresentAfter = true;
     uiPassConfig.renderTargetCount = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->getWindowAttachmentCount();
 
-    RenderViewConfig& skyboxConfig = *gameInstance->config.renderViews.emplace();
+    RenderViewConfig& skyboxConfig = *instance.config.renderViews.emplace();
     skyboxConfig.type = RENDER_VIEW_SKYBOX;
     skyboxConfig.width = 0;
     skyboxConfig.height = 0;
@@ -121,7 +122,7 @@ bool Application::configureRenderViews() {
     skyboxAttachment.bPresentAfter = false;
     skyboxPassConfig.renderTargetCount = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->getWindowAttachmentCount();
 
-    RenderViewConfig& pickConfig = *gameInstance->config.renderViews.emplace();
+    RenderViewConfig& pickConfig = *instance.config.renderViews.emplace();
     pickConfig.type = RENDER_VIEW_PICK;
     pickConfig.width = 0;
     pickConfig.height = 0;
@@ -183,9 +184,7 @@ void Application::vsyncCommand() const {
     SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->executeCommand("set_int vsync " + toString(value));
 }
 
-void Application::createBasicKeymap() {
-    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
-
+void Application::createBasicKeymap(Engine& engine) {
     auto basicKeymap = FF_Memory::ff_allocate<Keymap>(KEYMAP);
 
     KeymapCallback mCallback = []KeymapLambda{
@@ -194,81 +193,121 @@ void Application::createBasicKeymap() {
         Logger::logDebug("Allocations: " + toString(state.allocationCount) + ". " + toString(static_cast<long>(state.allocationCount) - static_cast<long>(state.previousAllocationCount)) + " this frame.");
     };
     KeymapCallback leftCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::adjustYaw(camera, 1.0f * state.deltaTime);
+        CameraUtils::adjustYaw(camera, 1.0f * frameData.deltaTime);
     };
     KeymapCallback rightCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::adjustYaw(camera, -1.0f * state.deltaTime);
+        CameraUtils::adjustYaw(camera, -1.0f * frameData.deltaTime);
     };
     KeymapCallback upCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::adjustPitch(camera, 1.0f * state.deltaTime);
+        CameraUtils::adjustPitch(camera, 1.0f * frameData.deltaTime);
     };
     KeymapCallback downCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::adjustPitch(camera, -1.0f * state.deltaTime);
+        CameraUtils::adjustPitch(camera, -1.0f * frameData.deltaTime);
     };
     KeymapCallback wCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveForward(camera, moveSpeed * state.deltaTime);
+        CameraUtils::moveForward(camera, moveSpeed * frameData.deltaTime);
     };
     KeymapCallback aCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveLeft(camera, moveSpeed * state.deltaTime);
+        CameraUtils::moveLeft(camera, moveSpeed * frameData.deltaTime);
     };
     KeymapCallback dCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveRight(camera, moveSpeed * state.deltaTime);
+        CameraUtils::moveRight(camera, moveSpeed * frameData.deltaTime);
     };
     KeymapCallback sCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveBackward(camera, moveSpeed * state.deltaTime);
+        CameraUtils::moveBackward(camera, moveSpeed * frameData.deltaTime);
     };
     KeymapCallback spaceCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveUp(camera, moveSpeed * state.deltaTime);
+        CameraUtils::moveUp(camera, moveSpeed * frameData.deltaTime);
     };
     KeymapCallback shiftCallback = []KeymapLambda{
-        const ApplicationState& state = *static_cast<ApplicationState *>(data);
+        Engine& e = *static_cast<Engine*>(data);
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(e.getGameInstance().state);
+        const FrameData& frameData = e.getFrameData();
         Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-        CameraUtils::moveDown(camera, moveSpeed * state.deltaTime);
+        CameraUtils::moveDown(camera, moveSpeed * frameData.deltaTime);
+    };
+    KeymapCallback consoleCallback = []KeymapLambda{
+        ApplicationState& state = *static_cast<ApplicationState *>(data);
+        state.debugConsole.setVisibility(!state.debugConsole.isVisible());
+    };
+    KeymapCallback swapTextureCallback = []KeymapLambda{
+        Application& app = *static_cast<Application *>(data);
+        app.swapTextureEvent.call();
+    };
+    KeymapCallback loadSceneCallback = []KeymapLambda{
+        Application& app = *static_cast<Application *>(data);
+        app.loadSceneEvent.call();
+    };
+    KeymapCallback unloadSceneCallback = []KeymapLambda{
+        Application& app = *static_cast<Application *>(data);
+        app.unloadSceneEvent.call();
     };
 
-    basicKeymap->addBinding(KEY_M, KEYMAP_BIND_PRESS, 0, gameInstance->state, mCallback, "Game.LogAllocations");
-    basicKeymap->addBinding(KEY_LEFT, KEYMAP_BIND_HOLD, 0, gameInstance->state, leftCallback, "Game.TurnLeft");
-    basicKeymap->addBinding(KEY_RIGHT, KEYMAP_BIND_HOLD, 0, gameInstance->state, rightCallback, "Game.TurnRight");
-    basicKeymap->addBinding(KEY_UP, KEYMAP_BIND_HOLD, 0, gameInstance->state, upCallback, "Game.TurnUp");
-    basicKeymap->addBinding(KEY_DOWN, KEYMAP_BIND_HOLD, 0, gameInstance->state, downCallback, "Game.TurnDown");
-    basicKeymap->addBinding(KEY_W, KEYMAP_BIND_HOLD, 0, gameInstance->state, wCallback, "Game.MoveForward");
-    basicKeymap->addBinding(KEY_A, KEYMAP_BIND_HOLD, 0, gameInstance->state, aCallback, "Game.MoveLeft");
-    basicKeymap->addBinding(KEY_S, KEYMAP_BIND_HOLD, 0, gameInstance->state, sCallback, "Game.MoveBackward");
-    basicKeymap->addBinding(KEY_D, KEYMAP_BIND_HOLD, 0, gameInstance->state, dCallback, "Game.MoveRight");
-    basicKeymap->addBinding(KEY_SPACE, KEYMAP_BIND_HOLD, 0, gameInstance->state, spaceCallback, "Game.MoveUp");
-    basicKeymap->addBinding(KEY_LSHIFT, KEYMAP_BIND_HOLD, KEYMAP_MODIFIER_SHIFT, gameInstance->state, shiftCallback, "Game.MoveDown");
+    auto state = reinterpret_cast<ApplicationState *>(engine.getGameInstance().state);
+
+    basicKeymap->addBinding(KEY_M, KEYMAP_BIND_PRESS, 0, state, mCallback, "Game.LogAllocations");
+    basicKeymap->addBinding(KEY_LEFT, KEYMAP_BIND_HOLD, 0, &engine, leftCallback, "Game.TurnLeft");
+    basicKeymap->addBinding(KEY_RIGHT, KEYMAP_BIND_HOLD, 0, &engine, rightCallback, "Game.TurnRight");
+    basicKeymap->addBinding(KEY_UP, KEYMAP_BIND_HOLD, 0, &engine, upCallback, "Game.TurnUp");
+    basicKeymap->addBinding(KEY_DOWN, KEYMAP_BIND_HOLD, 0, &engine, downCallback, "Game.TurnDown");
+    basicKeymap->addBinding(KEY_W, KEYMAP_BIND_HOLD, 0, &engine, wCallback, "Game.MoveForward");
+    basicKeymap->addBinding(KEY_A, KEYMAP_BIND_HOLD, 0, &engine, aCallback, "Game.MoveLeft");
+    basicKeymap->addBinding(KEY_S, KEYMAP_BIND_HOLD, 0, &engine, sCallback, "Game.MoveBackward");
+    basicKeymap->addBinding(KEY_D, KEYMAP_BIND_HOLD, 0, &engine, dCallback, "Game.MoveRight");
+    basicKeymap->addBinding(KEY_SPACE, KEYMAP_BIND_HOLD, 0, &engine, spaceCallback, "Game.MoveUp");
+    basicKeymap->addBinding(KEY_LSHIFT, KEYMAP_BIND_HOLD, KEYMAP_MODIFIER_SHIFT, &engine, shiftCallback, "Game.MoveDown");
     basicKeymap->addBinding(KEY_ESCAPE, KEYMAP_BIND_PRESS, 0, nullptr, []KeymapLambda{SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(QUIT);}, "Game.Quit");
-    basicKeymap->addBinding(KEY_1, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{swapTextureEvent.call();}, "Game.SwapTextures");
-    basicKeymap->addBinding(KEY_2, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{loadSceneEvent.call();}, "Game.LoadScene");
-    basicKeymap->addBinding(KEY_3, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{unloadSceneEvent.call();}, "Game.UnloadScene");
-    basicKeymap->addBinding(KEY_4, KEYMAP_BIND_PRESS, 0, nullptr, [&state]KeymapLambda{state.debugConsole.setVisibility(!state.debugConsole.isVisible());}, "Game.DebugVisibility");
+    basicKeymap->addBinding(KEY_1, KEYMAP_BIND_PRESS, 0, this, swapTextureCallback, "Game.SwapTextures");
+    basicKeymap->addBinding(KEY_2, KEYMAP_BIND_PRESS, 0, this, loadSceneCallback, "Game.LoadScene");
+    basicKeymap->addBinding(KEY_3, KEYMAP_BIND_PRESS, 0, this, unloadSceneCallback, "Game.UnloadScene");
+    basicKeymap->addBinding(KEY_4, KEYMAP_BIND_PRESS, 0, state, consoleCallback, "Game.DebugVisibility");
 
     SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pushKeymap(basicKeymap);
 }
 
 void Application::reloadStart() {
-    frameData.worldGeometries->shutdown();
-    FF_Memory::ff_free<DynamicArray<GeometryRenderData>>(frameData.worldGeometries, DYNAMIC_ARRAY);
+    Engine& engine = Engine::getEngine();
+    const FrameData& frameData = engine.getFrameData();
+    ApplicationFrameData& applicationFrameData = *static_cast<ApplicationFrameData *>(frameData.applicationFrameData);
 
-    frameAllocator.shutdown();
+    applicationFrameData.worldGeometries.shutdown();
+    std::destroy_at(static_cast<ApplicationFrameData *>(frameData.applicationFrameData));
 
     loadSceneEvent.destroyEvent();
     unloadSceneEvent.destroyEvent();
@@ -281,18 +320,18 @@ void Application::reloadStart() {
 }
 
 void Application::reloadFinish() {
-    frameData.worldGeometries = FF_Memory::ff_allocate<DynamicArray<GeometryRenderData>>(DYNAMIC_ARRAY);
-    frameData.worldGeometries->initialize(512);
+    Engine& engine = Engine::getEngine();
+    FrameData& frameData = engine.getFrameData();
 
-    frameAllocator.initialize(MEBIBYTES(64));
+    std::construct_at(static_cast<ApplicationFrameData *>(frameData.applicationFrameData));
 
     //Register events
     swapTextureEvent.registerEvent();
     loadSceneEvent.registerEvent();
     unloadSceneEvent.registerEvent();
 
-    loadSceneEvent.subscribe([this](){loadScene();});
-    unloadSceneEvent.subscribe([this](){unloadScene();});
+    loadSceneEvent.subscribe([this](){loadScene(Engine::getEngine().getGameInstance());});
+    unloadSceneEvent.subscribe([this](){unloadScene(Engine::getEngine().getGameInstance());});
 
     SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(FF_VAR_CHANGED, [this](const EngineEventContext& context){onVsyncChanged(context.stringData);}, "Game.Vsync");
     SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("vsync", 0, [this](ConsoleCommandContext context){vsyncCommand();});
@@ -300,11 +339,12 @@ void Application::reloadFinish() {
     WorldRenderView& worldRenderView = *reinterpret_cast<WorldRenderView *>(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"));
     worldRenderView.subToEvent(swapTextureEvent);
 
-    createBasicKeymap();
+    createBasicKeymap(engine);
 }
 
-void Application::shutdown() {
-    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
+void Application::shutdown(GameInstance& instance, FrameData& frameData) {
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
+    ApplicationFrameData& applicationFrameData = *static_cast<ApplicationFrameData *>(frameData.applicationFrameData);
 
     state.skybox.shutdown();
     state.bitmapText.destroy();
@@ -312,12 +352,12 @@ void Application::shutdown() {
 
     swapTextureEvent.destroyEvent();
 
-    frameData.worldGeometries->shutdown();
-    FF_Memory::ff_free<DynamicArray<GeometryRenderData>>(frameData.worldGeometries, DYNAMIC_ARRAY);
+    applicationFrameData.worldGeometries.shutdown();
+    std::destroy_at(&applicationFrameData);
 }
 
-bool Application::startup() {
-    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
+bool Application::startup(GameInstance& instance) {
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
 
     reloadFinish();
 
@@ -332,7 +372,7 @@ bool Application::startup() {
         Logger::logError("Failed to create bitmap UI text.");
         return false;
     }
-    state.bitmapText.setPosition({20, static_cast<float>(gameInstance->config.startingHeight - 200), 0});
+    state.bitmapText.setPosition({20, static_cast<float>(instance.config.startingHeight - 200), 0});
 
     if (!state.systemText.create(UI_TEXT_TYPE_SYSTEM, "Ubuntu-Regular", 24, "BOTTOM TEXT.")) {
         Logger::logError("Failed to create system UI text.");
@@ -475,19 +515,17 @@ bool Application::startup() {
     return true;
 }
 
-bool Application::update(const float deltaTime) {
+bool Application::update(GameInstance& instance, FrameData& frameData) {
     InputSystem& inputSystem = *SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT);
+    auto& applicationFrameData = *static_cast<ApplicationFrameData *>(frameData.applicationFrameData);
 
-    if (!frameData.worldGeometries->isEmpty()) {
-        frameData.worldGeometries->clear();
+    if (!applicationFrameData.worldGeometries.isEmpty()) {
+        applicationFrameData.worldGeometries.clear();
     }
 
-    frameAllocator.freeAll();
-
-    auto& state = *reinterpret_cast<ApplicationState*>(gameInstance->state);
+    auto& state = *reinterpret_cast<ApplicationState*>(instance.state);
 
     state.updateClock.start();
-    state.deltaTime = deltaTime;
 
     //This is VERY inconsistent do to frame timing inconsistency. This should probably be changed.
     state.previousAllocationCount = state.allocationCount;
@@ -496,7 +534,7 @@ bool Application::update(const float deltaTime) {
     Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
 
     //Rotate the cubes
-    const Quat rotation = QuatUtils::getQuatFromAxisAngle({0, 1, 0}, 0.5f * deltaTime, false);
+    const Quat rotation = QuatUtils::getQuatFromAxisAngle({0, 1, 0}, 0.5f * frameData.deltaTime, false);
     TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[0]), rotation);
     TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]), rotation);
     TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]), rotation);
@@ -576,7 +614,7 @@ bool Application::update(const float deltaTime) {
                  data.model = model;
                  data.geometry = &geometry;
                  data.id = mesh.id;
-                 frameData.worldGeometries->push(data);
+                 applicationFrameData.worldGeometries.push(data);
                  drawCount++;
              }
          }
@@ -608,10 +646,9 @@ bool Application::update(const float deltaTime) {
 }
 
 bool Application::initialize(DynamicArray<PluginLibrary> &plugins, GameInstance *instance, Metrics *newMetrics) {
-    gameInstance = instance;
     metrics = newMetrics;
 
-    std::construct_at(reinterpret_cast<ApplicationState *>(gameInstance->state));
+    std::construct_at(reinterpret_cast<ApplicationState *>(instance->state));
 
     //Create plugins
     //Load plugins (DOES NOT WORK ON LINUX!)
@@ -624,33 +661,36 @@ bool Application::initialize(DynamicArray<PluginLibrary> &plugins, GameInstance 
     return true;
 }
 
-bool Application::boot() {
-    ApplicationState& state = *(reinterpret_cast<ApplicationState *>(gameInstance->state));
+bool Application::boot(GameInstance& instance) {
+    ApplicationState& state = *(reinterpret_cast<ApplicationState *>(instance.state));
+
+    instance.config.frameAllocatorSize = MEBIBYTES(64);
+    instance.config.applicationFrameDataSize = sizeof(ApplicationFrameData);
 
     state.debugConsole.initialize();
 
     //Setup font config
-    gameInstance->config.fontConfig.bAutoRelease = false;
-    gameInstance->config.fontConfig.defaultBitmapFontCount = 1;
-    gameInstance->config.fontConfig.defaultSystemFontCount = 1;
-    gameInstance->config.fontConfig.maxBitmapFonts = 101;
-    gameInstance->config.fontConfig.maxSystemFonts = 101;
+    instance.config.fontConfig.bAutoRelease = false;
+    instance.config.fontConfig.defaultBitmapFontCount = 1;
+    instance.config.fontConfig.defaultSystemFontCount = 1;
+    instance.config.fontConfig.maxBitmapFonts = 101;
+    instance.config.fontConfig.maxSystemFonts = 101;
 
     BitmapFontConfig bitmapFontConfig{};
     bitmapFontConfig.name = "Ubuntu-px24";
     bitmapFontConfig.resourceName = "Ubuntu-px24";
     bitmapFontConfig.size = 24;
-    gameInstance->config.fontConfig.bitmapFontConfigs = FF_Memory::ff_allocate_recursive<BitmapFontConfig>(ARRAY, 1);
-    gameInstance->config.fontConfig.bitmapFontConfigs[0] = bitmapFontConfig;
+    instance.config.fontConfig.bitmapFontConfigs = FF_Memory::ff_allocate_recursive<BitmapFontConfig>(ARRAY, 1);
+    instance.config.fontConfig.bitmapFontConfigs[0] = bitmapFontConfig;
 
     SystemFontConfig systemFontConfig{};
     systemFontConfig.defaultSize = 24;
     systemFontConfig.name = "Ubuntu";
     systemFontConfig.resourceName = "Ubuntu";
-    gameInstance->config.fontConfig.systemFontConfigs = FF_Memory::ff_allocate_recursive<SystemFontConfig>(ARRAY, 1);
-    gameInstance->config.fontConfig.systemFontConfigs[0] = systemFontConfig;
+    instance.config.fontConfig.systemFontConfigs = FF_Memory::ff_allocate_recursive<SystemFontConfig>(ARRAY, 1);
+    instance.config.fontConfig.systemFontConfigs[0] = systemFontConfig;
 
-    if (!configureRenderViews()) {
+    if (!configureRenderViews(instance)) {
         Logger::logError("Failed to create render views during boot.");
         return false;
     }
@@ -658,27 +698,28 @@ bool Application::boot() {
     return true;
 }
 
-bool Application::render(float deltaTime, RenderPacket &renderPacket) {
-    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
+bool Application::render(GameInstance &instance, FrameData& frameData, RenderPacket &packet) {
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
+    ApplicationFrameData& applicationFrameData = *static_cast<ApplicationFrameData *>(frameData.applicationFrameData);
 
     RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
 
     state.renderClock.start();
 
-    renderPacket.viewCount = 4;
-    renderPacket.views = static_cast<RenderViewPacket *>(frameAllocator.allocate(sizeof(RenderViewPacket) * renderPacket.viewCount));
-    for (unsigned int i = 0; i < renderPacket.viewCount; i++) {
-        std::construct_at(&renderPacket.views[i]);
+    packet.viewCount = 4;
+    packet.views = static_cast<RenderViewPacket *>(frameData.frameAllocator->allocate(sizeof(RenderViewPacket) * packet.viewCount));
+    for (unsigned int i = 0; i < packet.viewCount; i++) {
+        std::construct_at(&packet.views[i]);
     }
 
     SkyboxPacketData skyboxPacketData{};
     skyboxPacketData.skybox = &state.skybox;
-    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Skybox_View"), &skyboxPacketData, renderPacket.views[0], frameAllocator)) {
+    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Skybox_View"), &skyboxPacketData, packet.views[0], *frameData.frameAllocator)) {
         Logger::logError("Failed to build skybox packet.");
         return false;
     }
 
-    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"), frameData.worldGeometries, renderPacket.views[1], frameAllocator)) {
+    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"), &applicationFrameData.worldGeometries, packet.views[1], *frameData.frameAllocator)) {
         Logger::logError("Failed to build world packet.");
         return false;
     }
@@ -686,7 +727,7 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
     UIPacketData uiPacketData{};
     unsigned int uiMeshCount = 0;
     constexpr unsigned int maxUIMeshes = 10;
-    const auto uiMeshes = static_cast<unsigned int *>(frameAllocator.allocate(sizeof(unsigned int) * maxUIMeshes));
+    const auto uiMeshes = static_cast<unsigned int *>(frameData.frameAllocator->allocate(sizeof(unsigned int) * maxUIMeshes));
     for (const unsigned int uiEntity : state.uiEntities) {
         if (uiEntity != INVALID_ID_U32) {
             uiMeshes[uiMeshCount] = uiEntity;
@@ -698,7 +739,7 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
     uiPacketData.textCount = 2;
     const bool renderConsole = state.debugConsole.isVisible();
     if (renderConsole) uiPacketData.textCount += 2;
-    const auto texts = static_cast<UIText **>(frameAllocator.allocate(sizeof(UIText*) * uiPacketData.textCount));
+    const auto texts = static_cast<UIText **>(frameData.frameAllocator->allocate(sizeof(UIText*) * uiPacketData.textCount));
     texts[0] = &state.bitmapText;
     texts[1] = &state.systemText;
     if (renderConsole) {
@@ -706,18 +747,18 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
         texts[3] = &state.debugConsole.getEntry();
     }
     uiPacketData.texts = texts;
-    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_UI_View"), &uiPacketData, renderPacket.views[2], frameAllocator)) {
+    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_UI_View"), &uiPacketData, packet.views[2], *frameData.frameAllocator)) {
         Logger::logError("Failed to build ui packet.");
         return false;
     }
 
     PickPacketData pickPacketData{};
     pickPacketData.uiMeshData = uiPacketData.meshData;
-    pickPacketData.worldMeshData = frameData.worldGeometries;
+    pickPacketData.worldMeshData = &applicationFrameData.worldGeometries;
     pickPacketData.texts = uiPacketData.texts;
     pickPacketData.textCount = uiPacketData.textCount;
 
-    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Pick_View"), &pickPacketData, renderPacket.views[3], frameAllocator)) {
+    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Pick_View"), &pickPacketData, packet.views[3], *frameData.frameAllocator)) {
         Logger::logError("Failed to build pick packet.");
         return false;
     }
@@ -727,8 +768,8 @@ bool Application::render(float deltaTime, RenderPacket &renderPacket) {
     return true;
 }
 
-bool Application::resize(const unsigned short newWidth, const unsigned short newHeight) {
-    ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
+bool Application::resize(GameInstance& instance, const unsigned short newWidth, const unsigned short newHeight) {
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
 
     state.width = newWidth;
     state.height = newHeight;

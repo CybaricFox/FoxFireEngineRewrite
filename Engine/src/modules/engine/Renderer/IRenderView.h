@@ -46,7 +46,6 @@ struct RenderViewPacket;
  * @brief Per frame packer containing geometry data.
  */
 struct RenderPacket {
-    float deltaTime = 0;
     unsigned short viewCount = 0;
     RenderViewPacket* views = nullptr;
 };

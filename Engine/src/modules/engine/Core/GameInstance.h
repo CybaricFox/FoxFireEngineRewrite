@@ -40,6 +40,9 @@ struct GameConfig {
     FontSystemConfig fontConfig{};
     DynamicArray<RenderViewConfig> renderViews{};
 
+    ULong frameAllocatorSize = 0;
+    ULong applicationFrameDataSize = 0;
+
     GameConfig& operator= (const GameConfig& other) {
         if (this == &other) return *this;
 
@@ -52,6 +55,8 @@ struct GameConfig {
         gameVersionMinor = other.gameVersionMinor;
         gameVersionPatch = other.gameVersionPatch;
         fontConfig = other.fontConfig;
+        frameAllocatorSize = other.frameAllocatorSize;
+        applicationFrameDataSize = other.applicationFrameDataSize;
 
         return *this;
     }
