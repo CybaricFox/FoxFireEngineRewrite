@@ -195,6 +195,16 @@ bool ShaderLoader::load(const String name, Resource &outResource, const String b
                 } else if (fields[0] == "samp" || fields[0] == "sampler") {
                     uniform.type = SHADER_UNIFORM_TYPE_SAMPLER;
                     uniform.size = 0;
+                } else if (fields[0].equalsN("struct", 6)) {
+                    if (fields[0].getSizeInBytes() <= 7) {
+                        Logger::logError("Failed parsing shader config. Expected string of size greater than 7: " + fields[0] + "!");
+                        return false;
+                    }
+                    if (!StringUtils::stringToUChar(fields[0].substringRight(7), uniform.size)) {
+                        Logger::logError("Struct size parsing failed. String could not be converted to UInt!");
+                        return false;
+                    }
+                    uniform.type = SHADER_UNIFORM_TYPE_CUSTOM;
                 } else {
                     Logger::logError("Invalid file layout! Uniform type " + fields[0] + " is not recognized!");
                     uniform.type = SHADER_UNIFORM_TYPE_FLOAT32;

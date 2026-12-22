@@ -18,16 +18,27 @@
 
 static constexpr float moveSpeed = 50.0f;
 
-void Application::loadModels() {
-    if (!bModelsLoaded) {
+void Application::loadScene() {
+    if (!bSceneLoaded) {
         Logger::logDebug("Loading models");
-        bModelsLoaded = true;
+        bSceneLoaded = true;
 
         const ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
 
         if (!MeshUtils::loadMeshFromResource("Maxwell", state.maxwell)) {
             Logger::logError("Failed to load Maxwell.");
         }
+    }
+}
+
+void Application::unloadScene() {
+    if (bSceneLoaded) {
+        Logger::logDebug("Unloading models");
+
+        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(gameInstance->state);
+
+        MeshUtils::unloadMesh(state.maxwell);
+        bSceneLoaded = false;
     }
 }
 
@@ -246,7 +257,8 @@ void Application::createBasicKeymap() {
     basicKeymap->addBinding(KEY_LSHIFT, KEYMAP_BIND_HOLD, KEYMAP_MODIFIER_SHIFT, gameInstance->state, shiftCallback, "Game.MoveDown");
     basicKeymap->addBinding(KEY_ESCAPE, KEYMAP_BIND_PRESS, 0, nullptr, []KeymapLambda{SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(QUIT);}, "Game.Quit");
     basicKeymap->addBinding(KEY_1, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{swapTextureEvent.call();}, "Game.SwapTextures");
-    basicKeymap->addBinding(KEY_2, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{loadModelsEvent.call();}, "Game.LoadModels");
+    basicKeymap->addBinding(KEY_2, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{loadSceneEvent.call();}, "Game.LoadScene");
+    basicKeymap->addBinding(KEY_3, KEYMAP_BIND_PRESS, 0, nullptr, [this]KeymapLambda{unloadSceneEvent.call();}, "Game.UnloadScene");
     basicKeymap->addBinding(KEY_4, KEYMAP_BIND_PRESS, 0, nullptr, [&state]KeymapLambda{state.debugConsole.setVisibility(!state.debugConsole.isVisible());}, "Game.DebugVisibility");
 
     SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pushKeymap(basicKeymap);
@@ -258,7 +270,8 @@ void Application::reloadStart() {
 
     frameAllocator.shutdown();
 
-    loadModelsEvent.destroyEvent();
+    loadSceneEvent.destroyEvent();
+    unloadSceneEvent.destroyEvent();
     swapTextureEvent.destroyEvent();
 
     SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT)->pullKeymap();
@@ -275,9 +288,11 @@ void Application::reloadFinish() {
 
     //Register events
     swapTextureEvent.registerEvent();
-    loadModelsEvent.registerEvent();
+    loadSceneEvent.registerEvent();
+    unloadSceneEvent.registerEvent();
 
-    loadModelsEvent.subscribe([this](){loadModels();});
+    loadSceneEvent.subscribe([this](){loadScene();});
+    unloadSceneEvent.subscribe([this](){unloadScene();});
 
     SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->subscribe(FF_VAR_CHANGED, [this](const EngineEventContext& context){onVsyncChanged(context.stringData);}, "Game.Vsync");
     SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("vsync", 0, [this](ConsoleCommandContext context){vsyncCommand();});

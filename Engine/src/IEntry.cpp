@@ -1,5 +1,6 @@
 #include "modules/engine/Core/Engine.h"
 #include "modules/engine/Core/GameInstance.h"
+#include "modules/engine/Input/EngineEvents.h"
 
 extern void createApplication(GameInstance& game, Engine*& engine);
 extern void watchedFileUpdated(const EngineEventContext& context);

@@ -6,6 +6,7 @@
 
 #include "../Library/Logger.h"
 #include "src/modules/engine/ECS/Engine_Components/Mesh.h"
+#include "src/modules/engine/ECS/Engine_Components/PointLightComponent.h"
 #include "src/modules/engine/ECS/Engine_Components/UITextContainer.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/CameraUtils.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/MeshUtils.h"
@@ -154,6 +155,7 @@ Engine::Engine()
     ComponentRegister<Mesh>::registerComponent();
     ComponentRegister<Camera>::registerComponent();
     ComponentRegister<UITextContainer>::registerComponent();
+    ComponentRegister<PointLightComponent>::registerComponent();
 
     plugins.initialize(1);
     plugins.emplace(); //Plugin 0 is always the application plugin

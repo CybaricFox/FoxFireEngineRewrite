@@ -19,7 +19,6 @@
 #include "IPlugin.h"
 #include "Metrics.h"
 #include "SystemManager.h"
-#include "src/modules/engine/Renderer/RenderSystem.h"
 #include "src/modules/engine/Threads/JobSystem.h"
 
 #define AVERAGE_COUNT 30 //How many frames should pass before taking the average frames per ms?

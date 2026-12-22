@@ -35,10 +35,11 @@ struct ApplicationFrameData {
 class Application final : public IApplication {
 private:
     ApplicationFrameData frameData{};
-    bool bModelsLoaded = false;
+    bool bSceneLoaded = false;
     LinearAllocator frameAllocator{};
 
-    void loadModels();
+    void loadScene();
+    void unloadScene();
     bool configureRenderViews();
     void toggleVsync() const;
     void onVsyncChanged(const String &name) const;
@@ -53,7 +54,8 @@ public:
     void shutdown() override;
 
     Event<void> swapTextureEvent{};
-    Event<void> loadModelsEvent{};
+    Event<void> loadSceneEvent{};
+    Event<void> unloadSceneEvent{};
 
     bool startup() override;
     bool update(float deltaTime) override;

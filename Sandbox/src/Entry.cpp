@@ -1,6 +1,7 @@
 #include "../../Plugins/Sandbox_Library/src/modules/application/Application/Application.h"
 #include "src/modules/engine/Core/GameInstance.h"
 #include "src/modules/engine/Core/Engine.h"
+#include "src/modules/engine/Core/Platform.h"
 
 void watchedFileUpdated(const EngineEventContext &context) {
     if (context.intData == Engine::getApplicationLibrary().watchId) {

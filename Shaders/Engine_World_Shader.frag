@@ -1,37 +1,17 @@
 #version 450
 
 struct directional_light {
-    vec3 direction;
     vec4 color;
+    vec4 direction;
 };
 
 struct point_light {
-    vec3 position;
     vec4 color;
+    vec4 position;
     float pointConstant;
     float linear;
     float quadratic;
-};
-
-directional_light hard_light = {
-    vec3(-0.57735, -0.57735, -0.57735),
-    vec4(0.8, 0.8, 0.8, 1.0)
-};
-
-point_light point_light_0 = {
-    vec3(-5.5, 0.0, -5.5),
-    vec4(0.0, 1.0, 0.0, 1.0),
-    1.0,
-    0.35,
-    0.44
-};
-
-point_light point_light_1 = {
-    vec3(5.5, 0.0, -5.5),
-    vec4(1.0, 0.0, 0.0, 1.0),
-    1.0,
-    0.35,
-    0.44
+    float padding;
 };
 
 mat3 TBN;
@@ -54,6 +34,9 @@ layout(location = 0) out vec4 out_color;
 
 layout(set = 1, binding = 0) uniform localUniformObject {
     vec4 diffuse_color;
+    directional_light hard_light;
+    point_light point_light_0;
+    point_light point_light_1;
     float shine;
 } object_ubo;
 
@@ -75,17 +58,17 @@ void main() {
 
     if(in_mode == 0 || in_mode == 1) {
         vec3 view_direction = normalize(in_dto.view_position - in_dto.frag_position);
-        out_color = Calculate_Directional_Light(hard_light, normal, view_direction);
-        out_color += Calculate_Point_Light(point_light_0, normal, in_dto.frag_position, view_direction);
-        out_color += Calculate_Point_Light(point_light_1, normal, in_dto.frag_position, view_direction);
+        out_color = Calculate_Directional_Light(object_ubo.hard_light, normal, view_direction);
+        out_color += Calculate_Point_Light(object_ubo.point_light_0, normal, in_dto.frag_position, view_direction);
+        out_color += Calculate_Point_Light(object_ubo.point_light_1, normal, in_dto.frag_position, view_direction);
     } else if(in_mode == 2) {
         out_color = vec4(abs(normal), 1.0);
     }
 }
 
 vec4 Calculate_Directional_Light(directional_light light, vec3 normal, vec3 view_direction) {
-    float diffuse_factor = max(dot(normal, -light.direction), 0);
-    vec3 half_direction = normalize(view_direction - light.direction);
+    float diffuse_factor = max(dot(normal, -light.direction.xyz), 0);
+    vec3 half_direction = normalize(view_direction - light.direction.xyz);
     float specular_factor = pow(max(dot(half_direction, normal), 0.0), object_ubo.shine);
 
     vec4 samp = texture(samplers[SAMPLER_DIFFUSE], in_dto.tex_coord);
@@ -103,11 +86,11 @@ vec4 Calculate_Directional_Light(directional_light light, vec3 normal, vec3 view
 }
 
 vec4 Calculate_Point_Light(point_light light, vec3 normal, vec3 frag_position, vec3 view_direction) {
-    vec3 light_direction = normalize(light.position - frag_position);
+    vec3 light_direction = normalize(light.position.xyz - frag_position);
     float diff = max(dot(normal, light_direction), 0.0);
     vec3 reflect_direction = reflect(-light_direction, normal);
     float spec = pow(max(dot(view_direction, reflect_direction), 0.0), object_ubo.shine);
-    float distance = length(light.position - frag_position);
+    float distance = length(light.position.xyz - frag_position);
     float attenuation = 1.0 / (light.pointConstant + light.linear * distance + light.quadratic * (distance * distance));
     vec4 ambient = in_dto.ambient;
     vec4 diffuse = light.color * diff;
