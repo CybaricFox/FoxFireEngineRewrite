@@ -46,14 +46,11 @@ void Application::loadScene(const GameInstance& instance) {
 }
 
 void Application::unloadScene(const GameInstance& instance) {
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
     if (bSceneLoaded) {
-        Logger::logDebug("Unloading models");
-
-        ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
-
-        state.mainScene.removeEntity(state.worldEntities[3]);
-        state.worldEntities[3] = INVALID_ID_U32;
+        Logger::logDebug("Unloading scene");
         bSceneLoaded = false;
+        state.bUnloadTriggered = true;
     }
 }
 
@@ -575,6 +572,19 @@ bool Application::update(GameInstance& instance, FrameData& frameData) {
 
     state.updateClock.start();
 
+    if (state.bUnloadTriggered) {
+        if (!state.mainScene.unload()) {
+            Logger::logError("Failed to unload scene");
+        }
+        if (!state.mainScene.shutdown()) {
+            Logger::logError("Failed to shutdown scene");
+        }
+        for (unsigned int & worldEntity : state.worldEntities) {
+            worldEntity = INVALID_ID_U32;
+        }
+        state.bUnloadTriggered = false;
+    }
+
     //This is VERY inconsistent do to frame timing inconsistency. This should probably be changed.
     state.previousAllocationCount = state.allocationCount;
     state.allocationCount = FF_Memory::getAllocationCount();
@@ -583,9 +593,11 @@ bool Application::update(GameInstance& instance, FrameData& frameData) {
 
     //Rotate the cubes
     const Quat rotation = QuatUtils::getQuatFromAxisAngle({0, 1, 0}, 0.5f * frameData.deltaTime, false);
-    TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[0]), rotation);
-    TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]), rotation);
-    TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]), rotation);
+    if (state.worldEntities[0] != INVALID_ID_U32 && state.worldEntities[1] != INVALID_ID_U32 && state.worldEntities[2] != INVALID_ID_U32) {
+        TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[0]), rotation);
+        TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]), rotation);
+        TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]), rotation);
+    }
 
     //Update ui text
     const Vector3f position = CameraUtils::getPosition(camera);
@@ -606,68 +618,6 @@ bool Application::update(GameInstance& instance, FrameData& frameData) {
     double fps = 0;
     double frameTime = 0;
     metrics->getFrameMetrics(fps, frameTime);
-
-    // //Update Frustum
-    // Vector3f forward = CameraUtils::getForward(camera);
-    // Vector3f right = CameraUtils::getRight(camera);
-    // Vector3f up = CameraUtils::getUp(camera);
-    // state.cameraFrustum = Frustum{CameraUtils::getPosition(camera), forward, right, up, static_cast<float>(state.width) / static_cast<float>(state.height), FF_Math::degreesToRadians(45.0f), 0.1f, 1000.0f};
-    //
-    // //Start world geometries
-    // unsigned int drawCount = 0;
-    // for (unsigned int worldEntity : state.worldEntities) {
-    //     if (worldEntity == INVALID_ID_U32) continue;
-    //
-    //     Mesh &mesh = *EntityComponentSystem::getComponent<Mesh>(worldEntity);
-    //
-    //     if (mesh.generation == INVALID_ID_U8) continue;
-    //
-    //     Transform &transform = *EntityComponentSystem::getComponent<Transform>(worldEntity);
-    //     Mat4 model = TransformUtils::getWorldPos(transform);
-    //
-    //      for (unsigned int j = 0; j < mesh.geometryCount; j++) {
-    //          Geometry &geometry = *mesh.geometries[j];
-    //
-    //          //Sphere Detection
-    //          //     Vector3f minExtents = geometry.extent.min * model;
-    //          //     Vector3f maxExtents = geometry.extent.max * model;
-    //          //     float min = FF_Math::min(FF_Math::min(minExtents.x, minExtents.y), minExtents.z);
-    //          //     float max = FF_Math::max(FF_Math::max(maxExtents.x, maxExtents.y), maxExtents.z);
-    //          //     float dif = FF_Math::abs(max - min);
-    //          //     float radius = dif * 0.5f;
-    //          //
-    //          //     Vector3f center = geometry.center * model;
-    //          //
-    //          //     if (FF_Math::frustumIntersectsSphere(state.cameraFrustum, center, radius)) {
-    //          //         GeometryRenderData data{};
-    //          //         data.model = model;
-    //          //         data.geometry = &geometry;
-    //          //         data.id = mesh.id;
-    //          //         frameData.worldGeometries->push(data);
-    //          //         drawCount++;
-    //          //     }
-    //          //
-    //
-    //          //Cube Detection
-    //          Vector3f maxExtents = geometry.extent.max * model;
-    //          Vector3f center = geometry.center * model;
-    //          Vector3f halfExtents = {
-    //              FF_Math::abs(maxExtents.x - center.x),
-    //              FF_Math::abs(maxExtents.y - center.y),
-    //              FF_Math::abs(maxExtents.z - center.z)
-    //          };
-    //
-    //          if (FF_Math::frustumIntersectsSquare(state.cameraFrustum, center, halfExtents)) {
-    //              GeometryRenderData data{};
-    //              data.model = model;
-    //              data.geometry = &geometry;
-    //              data.id = mesh.id;
-    //              applicationFrameData.worldGeometries.push(data);
-    //              drawCount++;
-    //          }
-    //      }
-    //
-    // }
 
     //Display frame data on UI Text.
     String display = "-----Debug Data-----\nFPS: " + toString(fps, 1) + "(" + toString(frameTime, 1) + "ms)\n" +
@@ -764,9 +714,11 @@ bool Application::render(GameInstance &instance, FrameData& frameData, RenderPac
     packet.views[2].renderView = renderViewSystem.getRenderView("Fox_Fire_UI_View");
     packet.views[3].renderView = renderViewSystem.getRenderView("Fox_Fire_Pick_View");
 
-    if (!state.mainScene.setupRenderPacket(frameData, packet, state.worldCamera, static_cast<float>(state.width) / static_cast<float>(state.height))) {
-        Logger::logError("Main scene failed to setup render packet.");
-        return false;
+    if (state.mainScene.getState() == SCENE_STATE_LOADED) {
+        if (!state.mainScene.setupRenderPacket(frameData, packet, state.worldCamera, static_cast<float>(state.width) / static_cast<float>(state.height))) {
+            Logger::logError("Main scene failed to setup render packet.");
+            return false;
+        }
     }
 
     UIPacketData uiPacketData{};

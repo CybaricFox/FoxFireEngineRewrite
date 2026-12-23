@@ -363,6 +363,8 @@ bool MaterialSystem::applyInstance(Material &material, const bool update) const 
                 Logger::logError("Failed to apply instance material.");
                 return false;
             }
+            //Free the memory after because setUniform performs a copy.
+            FF_Memory::ff_free_raw(pointLights, sizeof(PointLight) * 3, ARRAY);
             if (!shaderSystem->setUniform(materialLocations.pointLightCount, &pointLightCount)) {
                 Logger::logError("Failed to apply instance material.");
                 return false;

@@ -55,8 +55,9 @@ public:
     bool shutdown();
     bool update(FrameData& frameData);
 
-    bool create(void* config);
+    [[nodiscard]] SceneState getState() const {return state;}
 
+    bool create(void* config);
     bool load();
     bool unload();
     [[nodiscard]] bool setupRenderPacket(FrameData &frameData, const RenderPacket &renderPacket, unsigned int currentCameraEntity, float aspect) const;

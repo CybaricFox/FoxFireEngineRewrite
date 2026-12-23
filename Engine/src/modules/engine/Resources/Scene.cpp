@@ -46,6 +46,8 @@ bool Scene::shutdown() {
     }
 
     entityIds.shutdown();
+    directionalLight = nullptr;
+    skybox = nullptr;
 
     state = SCENE_STATE_UNINITIALIZED;
     return true;
@@ -86,6 +88,24 @@ bool Scene::load() {
 
 bool Scene::unload() {
     state = SCENE_STATE_UNLOADING;
+
+    if (skybox) {
+        if (!skybox->unload()) {
+            Logger::logError("Failed to unload skybox in main scene!");
+        }
+        skybox = nullptr;
+    }
+
+    for (unsigned int i = 0; i < entityIds.getLength(); i++) {
+        EntityComponentSystem::destroyEntity(entityIds[i]);
+    }
+
+    if (directionalLight) {
+        if (!removeDirectionalLight(directionalLight)) {
+            Logger::logError("Failed to remove directional light!");
+        }
+    }
+
     state = SCENE_STATE_UNLOADED;
     return true;
 }
@@ -98,6 +118,7 @@ bool Scene::setupRenderPacket(FrameData &frameData, const RenderPacket &renderPa
     for (unsigned int i = 0; i < renderPacket.viewCount; i++) {
         switch (renderPacket.views[i].renderView->getType()) {
             case RENDER_VIEW_SKYBOX: {
+                if (!skybox) break;
                 SkyboxPacketData skyboxPacketData{};
                 skyboxPacketData.skybox = skybox;
                 if (!renderViewSystem.buildPacket(renderPacket.views[i].renderView, &skyboxPacketData, renderPacket.views[i], *frameData.frameAllocator)) {
@@ -123,15 +144,15 @@ bool Scene::setupRenderPacket(FrameData &frameData, const RenderPacket &renderPa
                 for (unsigned int worldEntity : entityIds) {
                     if (worldEntity == INVALID_ID_U32) continue;
 
-                    Mesh &mesh = *EntityComponentSystem::getComponent<Mesh>(worldEntity);
+                    Mesh* mesh = EntityComponentSystem::getComponent<Mesh>(worldEntity);
 
-                    if (mesh.generation == INVALID_ID_U8) continue;
+                    if (!mesh || mesh->generation == INVALID_ID_U8) continue;
 
                     Transform &entityTransform = *EntityComponentSystem::getComponent<Transform>(worldEntity);
                     Mat4 model = TransformUtils::getWorldPos(entityTransform);
 
-                     for (unsigned int j = 0; j < mesh.geometryCount; j++) {
-                         Geometry &geometry = *mesh.geometries[j];
+                     for (unsigned int j = 0; j < mesh->geometryCount; j++) {
+                         Geometry &geometry = *mesh->geometries[j];
 
                          //Sphere Detection
                          //     Vector3f minExtents = geometry.extent.min * model;
@@ -166,7 +187,7 @@ bool Scene::setupRenderPacket(FrameData &frameData, const RenderPacket &renderPa
                              GeometryRenderData data{};
                              data.model = model;
                              data.geometry = &geometry;
-                             data.id = mesh.id;
+                             data.id = mesh->id;
                              worldGeometries.push(data);
                              frameData.drawCount++;
                          }
@@ -259,18 +280,12 @@ bool Scene::removeDirectionalLight(const DirectionalLight *light) {
 }
 
 bool Scene::removeEntity(const unsigned int entity) {
-    bool found = false;
     for (unsigned int i = 0; i < entityIds.getLength(); i++) {
         if (entityIds[i] == entity) {
             entityIds.pop(i);
-            found = true;
-            break;
+            EntityComponentSystem::destroyEntity(entity);
+            return true;
         }
-    }
-
-    if (found) {
-        EntityComponentSystem::destroyEntity(entity);
-        return true;
     }
 
     Logger::logWarn("Failed to remove entity " + toString(entity) + ". Entity not found in scene.");

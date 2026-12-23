@@ -30,6 +30,7 @@ struct ApplicationState : BaseApplicationState {
     DirectionalLight directionalLight{};
     unsigned int pointLightEntities[3]{};
     Scene mainScene{};
+    bool bUnloadTriggered = false;
 };
 
 struct ApplicationFrameData {

@@ -50,7 +50,7 @@ bool SkyboxRenderView::render(RenderViewPacket &outPacket, const unsigned long f
     const SkyboxPacketData& boxData = *static_cast<SkyboxPacketData *>(outPacket.data);
     const unsigned int shaderId = shader->getId();
 
-    RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
+    const RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
     ShaderSystem& shaderSystem = *SystemManager::getSystem<ShaderSystem>(SYSTEM_TYPE_SHADER);
 
     for (unsigned int i = 0; i < renderpassCount; i++) {
@@ -59,37 +59,42 @@ bool SkyboxRenderView::render(RenderViewPacket &outPacket, const unsigned long f
             Logger::logError("Failed to begin skybox render pass.");
             return false;
         }
-        if (!shaderSystem.use(shaderId)) {
-            Logger::logError("Failed to use skybox shader.");
-            return false;
-        }
-        Camera& camera = *EntityComponentSystem::getComponent<Camera>(worldCamera);
-        Mat4 view = CameraUtils::getViewMatrix(camera);
-        view.data[12] = 0;
-        view.data[13] = 0;
-        view.data[14] = 0;
-        renderSystem.bindShaderGlobals(*shader);
-        if (!shaderSystem.setUniform(projectionLocation, &projectionMatrix)) {
-            Logger::logError("Failed to apply skybox projection.");
-            return false;
-        }
-        if (!shaderSystem.setUniform(viewLocation, &view)) {
-            Logger::logError("Failed to apply skybox view.");
-            return false;
-        }
-        shaderSystem.applyGlobal();
 
-        shaderSystem.bindInstance(boxData.skybox->getInstanceId());
+        //End early if nothing to render
+        if (outPacket.data) {
+            if (!shaderSystem.use(shaderId)) {
+                Logger::logError("Failed to use skybox shader.");
+                return false;
+            }
+            Camera& camera = *EntityComponentSystem::getComponent<Camera>(worldCamera);
+            Mat4 view = CameraUtils::getViewMatrix(camera);
+            view.data[12] = 0;
+            view.data[13] = 0;
+            view.data[14] = 0;
+            renderSystem.bindShaderGlobals(*shader);
+            if (!shaderSystem.setUniform(projectionLocation, &projectionMatrix)) {
+                Logger::logError("Failed to apply skybox projection.");
+                return false;
+            }
+            if (!shaderSystem.setUniform(viewLocation, &view)) {
+                Logger::logError("Failed to apply skybox view.");
+                return false;
+            }
+            shaderSystem.applyGlobal();
 
-        if (!shaderSystem.setUniform(cubeMapLocation, &boxData.skybox->getTextureMap())) {
-            Logger::logError("Failed to apply skybox cube map.");
-            return false;
+            shaderSystem.bindInstance(boxData.skybox->getInstanceId());
+
+            if (!shaderSystem.setUniform(cubeMapLocation, &boxData.skybox->getTextureMap())) {
+                Logger::logError("Failed to apply skybox cube map.");
+                return false;
+            }
+            const bool needsUpdate = boxData.skybox->getFrameNumber() != frameNumber;
+            shaderSystem.applyInstance(needsUpdate);
+            GeometryRenderData renderData{};
+            renderData.geometry = boxData.skybox->getGeometry();
+            renderSystem.drawGeometry(renderData);
         }
-        const bool needsUpdate = boxData.skybox->getFrameNumber() != frameNumber;
-        shaderSystem.applyInstance(needsUpdate);
-        GeometryRenderData renderData{};
-        renderData.geometry = boxData.skybox->getGeometry();
-        renderSystem.drawGeometry(renderData);
+
         if (!renderSystem.endRenderpass(renderpass)) {
             Logger::logError("Failed to end skybox render pass.");
             return false;

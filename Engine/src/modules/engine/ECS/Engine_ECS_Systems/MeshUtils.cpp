@@ -117,6 +117,7 @@ bool MeshUtils::loadMesh(Mesh &mesh) {
     FF_Memory::ff_free_recursive<GeometryConfig>(mesh.config.geometryConfigs, ARRAY, mesh.config.geometryCount);
     mesh.config.geometryConfigs = nullptr;
     mesh.config.geometryCount = 0;
+    mesh.config.resource.destroy();
 
     return true;
 }
