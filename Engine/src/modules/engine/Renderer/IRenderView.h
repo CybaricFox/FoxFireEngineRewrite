@@ -86,6 +86,7 @@ public:
     [[nodiscard]] Renderpass& getRenderpass(const unsigned short index) const {return renderpasses[index];}
     [[nodiscard]] unsigned char getRenderpassCount() const {return renderpassCount;}
     [[nodiscard]] String getName() const {return name;}
+    [[nodiscard]] RenderViewType getType() const {return type;}
 
     void setId(const unsigned short newId) {id = newId;}
     void setType(const RenderViewType newType) {type = newType;}

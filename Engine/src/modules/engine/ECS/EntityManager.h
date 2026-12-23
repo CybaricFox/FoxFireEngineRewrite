@@ -239,6 +239,9 @@ public:
                     }
                 }
 
+                //Run the on remove before copying everything over
+                component->onRemoveComponent(id);
+
                 auto location = static_cast<unsigned char *>(newComponent) + sizeof(EntityInstance);
                 auto oldComponent = reinterpret_cast<EntityComponent *>(reinterpret_cast<unsigned char *>(instance) + sizeof(EntityInstance));
 
@@ -275,31 +278,9 @@ public:
         }
 
         if (remove) {
-            EntityInstance* instance = nullptr;
-            unsigned int index = 0;
-
-            for (; index < instances.getLength(); index++) {
-                if (instances[index]->id == id) {
-                    instance = instances[index];
-                    break;
-                }
-            }
-
-            //Remove the lookup
-            instances.pop(index);
-
-            //Remove the old instance
-            auto componentToRemove = reinterpret_cast<EntityComponent *>(reinterpret_cast<unsigned char *>(instance) + sizeof(EntityInstance));
-            unsigned int newCount = 0;
-            while (newCount < instance->componentCount) {
-                const unsigned long componentSize = componentToRemove->getComponentSize();
-                std::destroy_at(componentToRemove);
-                componentToRemove = reinterpret_cast<EntityComponent*>(reinterpret_cast<unsigned char*>(componentToRemove) + componentSize);
-                newCount++;
-            }
-
-            allocator.free(instance);
+            removeInstance(id);
         }
     }
 
+    void removeInstance(unsigned int id);
 };

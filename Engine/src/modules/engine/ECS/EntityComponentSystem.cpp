@@ -102,3 +102,11 @@ unsigned int EntityComponentSystem::createEntity(const String &name) {
 
     return id;
 }
+
+void EntityComponentSystem::destroyEntity(const unsigned int id) {
+    const String entityType = getEntityName(id);
+    if (entityType.isEmpty()) return;
+
+    EntityManager& manager = *instance->instances.getAsset(entityType);
+    manager.removeInstance(id);
+}

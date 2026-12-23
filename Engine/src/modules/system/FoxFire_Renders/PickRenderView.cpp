@@ -160,8 +160,9 @@ bool PickRenderView::buildPacket(void *data, RenderViewPacket &outPacket, Linear
     worldShaderData.view = CameraUtils::getViewMatrix(camera);
     outPacket.data = allocator.allocate(sizeof(PickPacketData));
 
+    unsigned int worldGeometryCount = !packetData.worldMeshData ? 0 : packetData.worldMeshData->getLength();
     int highestInstanceId = 0;
-    for (unsigned int i = 0; i < packetData.worldMeshData->getLength(); i++) {
+    for (unsigned int i = 0; i < worldGeometryCount; i++) {
         outPacket.geometries.push(packetData.worldMeshData->getData()[i]);
 
         if (packetData.worldMeshData->getData()[i].id > highestInstanceId) {
@@ -240,7 +241,8 @@ bool PickRenderView::render(RenderViewPacket &outPacket, unsigned long frameNumb
 
         shaderSystem.applyGlobal();
 
-        for (unsigned int i = 0; i < packetData.worldMeshData->getLength(); i++) {
+        unsigned int worldGeometryCount = !packetData.worldMeshData ? 0 : packetData.worldMeshData->getLength();
+        for (unsigned int i = 0; i < worldGeometryCount; i++) {
             GeometryRenderData& geometry = outPacket.geometries[i];
             currentInstanceId = static_cast<int>(geometry.id);
             shaderSystem.bindInstance(currentInstanceId);
@@ -293,7 +295,7 @@ bool PickRenderView::render(RenderViewPacket &outPacket, unsigned long frameNumb
 
         shaderSystem.applyGlobal();
 
-        for (unsigned int i = packetData.worldMeshData->getLength(); i < outPacket.geometryCount; i++) {
+        for (unsigned int i = worldGeometryCount; i < outPacket.geometryCount; i++) {
             GeometryRenderData& geometry = outPacket.geometries[i];
             currentInstanceId = static_cast<int>(geometry.id);
 

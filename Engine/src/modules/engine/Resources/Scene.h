@@ -9,6 +9,7 @@
 #include "src/modules/engine/ECS/Engine_ECS_Systems/LightSystem.h"
 #include "src/modules/engine/Library/GeometryUtils.h"
 #include "src/modules/engine/Renderer/IRenderView.h"
+#include "foxfire_export.h"
 
 /**
  *  @file Scene.h
@@ -38,7 +39,7 @@ struct PendingMesh {
     DynamicArray<GeometryConfig*> geometryConfigs{};
 };
 
-class Scene {
+class FOXFIRE_API Scene {
 private:
     unsigned int id = INVALID_ID_U32;
     SceneState state = SCENE_STATE_UNINITIALIZED;
@@ -54,15 +55,15 @@ public:
     bool shutdown();
     bool update(FrameData& frameData);
 
-    bool setConfig(void* config);
+    bool create(void* config);
 
     bool load();
     bool unload();
-    bool setupRenderPacket(FrameData& frameData, RenderPacket& renderPacket);
+    [[nodiscard]] bool setupRenderPacket(FrameData &frameData, const RenderPacket &renderPacket, unsigned int currentCameraEntity, float aspect) const;
     bool addDirectionalLight(DirectionalLight* light);
-    bool addEntity(String entityName, unsigned int& outId);
-    bool addSkybox(Skybox* skybox);
-    bool removeDirectionalLight(DirectionalLight* light);
+    bool addEntity(unsigned int entity);
+    bool addSkybox(Skybox* newSkybox);
+    bool removeDirectionalLight(const DirectionalLight* light);
     bool removeEntity(unsigned int entity);
     bool removeSkybox(Skybox* skybox);
 };

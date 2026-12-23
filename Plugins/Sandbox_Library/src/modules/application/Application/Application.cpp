@@ -24,10 +24,23 @@ void Application::loadScene(const GameInstance& instance) {
         Logger::logDebug("Loading models");
         bSceneLoaded = true;
 
-        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
+        ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
 
-        if (!MeshUtils::loadMeshFromResource("Maxwell", state.maxwell)) {
-            Logger::logError("Failed to load Maxwell.");
+        state.worldEntities[3] = EntityComponentSystem::createEntity("Basic_Entity");
+        Mesh& maxwellMesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[3]);
+
+        MeshConfig maxwellConfig{};
+        maxwellConfig.resource = "Maxwell";
+        auto& maxwellTransform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[3]);
+        maxwellTransform.position = Vector3f{15, 0, 1};
+        maxwellTransform.scale = Vector3f{10, 10, 10};
+        maxwellTransform.bIsDirty = true;
+        if (!MeshUtils::createMesh(maxwellConfig, maxwellMesh)) {
+            Logger::logError("Failed to create maxwell mesh");
+            return;
+        }
+        if (!state.mainScene.addEntity(state.worldEntities[3])) {
+            Logger::logError("Failed to add maxwell entity to scene.");
         }
     }
 }
@@ -36,9 +49,10 @@ void Application::unloadScene(const GameInstance& instance) {
     if (bSceneLoaded) {
         Logger::logDebug("Unloading models");
 
-        const ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
+        ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
 
-        MeshUtils::unloadMesh(state.maxwell);
+        state.mainScene.removeEntity(state.worldEntities[3]);
+        state.worldEntities[3] = INVALID_ID_U32;
         bSceneLoaded = false;
     }
 }
@@ -304,9 +318,7 @@ void Application::createBasicKeymap(Engine& engine) {
 void Application::reloadStart() {
     Engine& engine = Engine::getEngine();
     const FrameData& frameData = engine.getFrameData();
-    ApplicationFrameData& applicationFrameData = *static_cast<ApplicationFrameData *>(frameData.applicationFrameData);
 
-    applicationFrameData.worldGeometries.shutdown();
     std::destroy_at(static_cast<ApplicationFrameData *>(frameData.applicationFrameData));
 
     loadSceneEvent.destroyEvent();
@@ -349,10 +361,10 @@ void Application::shutdown(GameInstance& instance, FrameData& frameData) {
     state.skybox.shutdown();
     state.bitmapText.destroy();
     state.systemText.destroy();
+    state.mainScene.shutdown();
 
     swapTextureEvent.destroyEvent();
 
-    applicationFrameData.worldGeometries.shutdown();
     std::destroy_at(&applicationFrameData);
 }
 
@@ -367,6 +379,136 @@ bool Application::startup(GameInstance& instance) {
     state.worldCamera = SystemManager::getSystem<CameraSystem>(SYSTEM_TYPE_CAMERA)->getDefaultCamera();
     CameraUtils::setPosition(*EntityComponentSystem::getComponent<Camera>(state.worldCamera), {10.5f, 5, 9.5f});
 
+    //Create World Meshes
+    for (unsigned int i = 0; i < 10; i++) {
+        state.worldEntities[i] = INVALID_ID_U32;
+        state.uiEntities[i] = INVALID_ID_U32;
+    }
+
+    //Create Scene
+    if (!state.mainScene.create(nullptr)) {
+        Logger::logFatal("Failed to create main scene");
+        return false;
+    }
+
+    //Add objects to scene
+    SkyboxConfig skyboxConfig{};
+    skyboxConfig.name = "Maxwell_Skybox";
+    if (!state.skybox.create(skyboxConfig)) {
+        Logger::logError("Failed to create skybox.");
+        return false;
+    }
+    if (!state.mainScene.addSkybox(&state.skybox)) {
+        Logger::logFatal("Failed to add skybox to main scene.");
+        return false;
+    }
+
+    //Cube 1
+    state.worldEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
+    Mesh& cube1Mesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[0]);
+    MeshConfig cube1MeshConfig{};
+    cube1MeshConfig.geometryCount = 1;
+    cube1MeshConfig.geometryConfigs = FF_Memory::ff_allocate_recursive<GeometryConfig>(ARRAY, cube1MeshConfig.geometryCount);
+    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(10, 10, 10, 1, 1, "Test_Cube_1", "MaterialTemplate", cube1MeshConfig.geometryConfigs[0]);
+    if (!MeshUtils::createMesh(cube1MeshConfig, cube1Mesh)) {
+        Logger::logFatal("Failed to create cube mesh 1.");
+        return false;
+    }
+    if (!state.mainScene.addEntity(state.worldEntities[0])) {
+        Logger::logFatal("Failed to add entity 0 to main scene.");
+        return false;
+    }
+    //Cube 2
+    state.worldEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
+    Mesh& cube2Mesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[1]);
+    MeshConfig cube2MeshConfig{};
+    cube2MeshConfig.geometryCount = 1;
+    cube2MeshConfig.geometryConfigs = FF_Memory::ff_allocate_recursive<GeometryConfig>(ARRAY, cube2MeshConfig.geometryCount);
+    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(5, 5, 5, 1, 1, "Test_Cube_2", "MaterialTemplate", cube2MeshConfig.geometryConfigs[0]);
+    if (!MeshUtils::createMesh(cube2MeshConfig, cube2Mesh)) {
+        Logger::logFatal("Failed to create cube mesh 2.");
+        return false;
+    }
+    if (!state.mainScene.addEntity(state.worldEntities[1])) {
+        Logger::logFatal("Failed to add entity 1 to main scene.");
+        return false;
+    }
+    Transform& world2Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]);
+    world2Transform.parent = state.worldEntities[0];
+    world2Transform.position = Vector3f{10, 0, 1};
+    world2Transform.bIsDirty = true;
+    //Cube 3
+    state.worldEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
+    Mesh& cube3Mesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[2]);
+    MeshConfig cube3MeshConfig{};
+    cube3MeshConfig.geometryCount = 1;
+    cube3MeshConfig.geometryConfigs = FF_Memory::ff_allocate_recursive<GeometryConfig>(ARRAY, cube3MeshConfig.geometryCount);
+    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(2, 2, 2, 1, 1, "Test_Cube_3", "MaterialTemplate", cube3MeshConfig.geometryConfigs[0]);
+    if (!MeshUtils::createMesh(cube3MeshConfig, cube3Mesh)) {
+        Logger::logFatal("Failed to create cube mesh 3.");
+        return false;
+    }
+    if (!state.mainScene.addEntity(state.worldEntities[2])) {
+        Logger::logFatal("Failed to add entity 3 to main scene.");
+        return false;
+    }
+    Transform& world3Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]);
+    world3Transform.position = Vector3f{5, 0, 1};
+    world3Transform.parent = state.worldEntities[1];
+    world3Transform.bIsDirty = true;
+
+    //Create point light entities and directional light
+    state.directionalLight = {
+        {0.8f, 0.8f, 0.8f, 1.0f},
+        {-0.57735f, -0.57735f, -0.57735f, 0.0f}
+    };
+    if (!state.mainScene.addDirectionalLight(&state.directionalLight)) {
+        Logger::logError("Failed to add directional light to main scene.");
+    }
+
+    state.pointLightEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
+    PointLightComponent& pointLightComponent = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[0]);
+    pointLightComponent.pointLight = {
+        {1.0f, 0.0f, 0.0f, 1.0f},
+        {-5.5f, 0.0f, -5.5f, 0.0f},
+        1.0f,
+        0.35f,
+        0.44f
+    };
+    state.mainScene.addEntity(state.pointLightEntities[0]);
+
+    state.pointLightEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
+    PointLightComponent& pointLightComponent1 = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[1]);
+    pointLightComponent1.pointLight = {
+        {0.0f, 1.0f, 0.0f, 1.0f},
+        {5.5f, 0.0f, -5.5f, 0.0f},
+        1.0f,
+        0.35f,
+        0.44f
+    };
+    state.mainScene.addEntity(state.pointLightEntities[1]);
+
+    state.pointLightEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
+    PointLightComponent& pointLightComponent2 = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[2]);
+    pointLightComponent2.pointLight = {
+        {0.0f, 0.0f, 1.0f, 1.0f},
+        {-5.5f, 0.0f, 5.5f, 0.0f},
+        1.0f,
+        0.35f,
+        0.44f
+    };
+    state.mainScene.addEntity(state.pointLightEntities[2]);
+
+    //Finish loading scene
+    if (!state.mainScene.initialize()) {
+        Logger::logFatal("Failed to initialize main scene.");
+        return false;
+    }
+    if (!state.mainScene.load()) {
+        Logger::logFatal("Failed to initialize main scene");
+        return false;
+    }
+
     //Create ui text objects
     if (!state.bitmapText.create(UI_TEXT_TYPE_BITMAP, "Ubuntu-px24", 48, "It says Gullible on the cieling.")) {
         Logger::logError("Failed to create bitmap UI text.");
@@ -379,74 +521,6 @@ bool Application::startup(GameInstance& instance) {
         return false;
     }
     state.systemText.setPosition({50, 250, 0});
-
-    //Create Skybox
-    SkyboxConfig skyboxConfig{};
-    skyboxConfig.name = "Maxwell_Skybox";
-    if (!state.skybox.create(skyboxConfig)) {
-        Logger::logError("Failed to create skybox.");
-        return false;
-    }
-    if (!state.skybox.initialize()) {
-        Logger::logError("Failed to initialize skybox.");
-        return false;
-    }
-    if (!state.skybox.load()) {
-        Logger::logError("Failed to load skybox.");
-        return false;
-    }
-
-    //Create World Meshes
-    for (unsigned int i = 0; i < 10; i++) {
-        state.worldEntities[i] = INVALID_ID_U32;
-        state.uiEntities[i] = INVALID_ID_U32;
-    }
-
-    state.worldEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
-    Mesh& world1 = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[0]);
-    world1.geometryCount = 1;
-    world1.geometries.initialize(world1.geometryCount);
-    GeometryConfig geometryConfig{};
-    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(10, 10, 10, 1, 1, "Test_Cube_1", "MaterialTemplate", geometryConfig);
-    world1.geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(geometryConfig, true));
-    world1.generation = 0;
-    GeometryUtils::destroyConfig(&geometryConfig);
-
-    state.worldEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
-    Mesh& world2 = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[1]);
-    world2.geometryCount = 1;
-    world2.geometries.initialize(world2.geometryCount);
-    GeometryConfig geometryConfig2{};
-    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(5, 5, 5, 1, 1, "Test_Cube_2", "MaterialTemplate", geometryConfig2);
-    world2.geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(geometryConfig2, true));
-    Transform& world2Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]);
-    world2Transform.parent = state.worldEntities[0];
-    world2Transform.position = Vector3f{10, 0, 1};
-    world2Transform.bIsDirty = true;
-    world2.generation = 0;
-    GeometryUtils::destroyConfig(&geometryConfig2);
-
-    state.worldEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
-    Mesh* world3 = EntityComponentSystem::getComponent<Mesh>(state.worldEntities[2]);
-    world3->geometryCount = 1;
-    world3->geometries.initialize(world3->geometryCount);
-    GeometryConfig geometryConfig3{};
-    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(2, 2, 2, 1, 1, "Test_Cube_3", "MaterialTemplate", geometryConfig3);
-    world3->geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(geometryConfig3, true));
-    Transform& world3Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]);
-    world3Transform.position = Vector3f{5, 0, 1};
-    world3Transform.parent = state.worldEntities[1];
-    world3Transform.bIsDirty = true;
-    world3->generation = 0;
-    GeometryUtils::destroyConfig(&geometryConfig3);
-
-    state.worldEntities[3] = EntityComponentSystem::createEntity("Basic_Entity");
-    state.maxwell = state.worldEntities[3];
-
-    auto& maxwellTransform = *EntityComponentSystem::getComponent<Transform>(state.maxwell);
-    maxwellTransform.position = Vector3f{15, 0, 1};
-    maxwellTransform.scale = Vector3f{10, 10, 10};
-    maxwellTransform.bIsDirty = true;
 
     //Create UI Meshes
     state.uiEntities[0] = EntityComponentSystem::createEntity("Basic_UI");
@@ -488,41 +562,6 @@ bool Application::startup(GameInstance& instance) {
     ui1Mesh.geometries[0] = &SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(configUI, true);
     ui1Mesh.generation = 0;
 
-    //Create point light entities and directional light
-    state.directionalLight = {
-        {0.8f, 0.8f, 0.8f, 1.0f},
-        {-0.57735f, -0.57735f, -0.57735f, 0.0f}
-    };
-    SystemManager::getSystem<LightSystem>(SYSTEM_TYPE_LIGHT)->addDirectionalLight(&state.directionalLight);
-
-    state.pointLightEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
-    PointLightComponent& pointLightComponent = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[0]);
-    pointLightComponent.pointLight = {
-        {1.0f, 0.0f, 0.0f, 1.0f},
-        {-5.5f, 0.0f, -5.5f, 0.0f},
-        1.0f,
-        0.35f,
-        0.44f
-    };
-    state.pointLightEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
-    PointLightComponent& pointLightComponent1 = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[1]);
-    pointLightComponent1.pointLight = {
-        {0.0f, 1.0f, 0.0f, 1.0f},
-        {5.5f, 0.0f, -5.5f, 0.0f},
-        1.0f,
-        0.35f,
-        0.44f
-    };
-    state.pointLightEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
-    PointLightComponent& pointLightComponent2 = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[2]);
-    pointLightComponent2.pointLight = {
-        {0.0f, 0.0f, 1.0f, 1.0f},
-        {-5.5f, 0.0f, 5.5f, 0.0f},
-        1.0f,
-        0.35f,
-        0.44f
-    };
-
     SystemManager::getSystem<MasterConsole>(SYSTEM_TYPE_CONSOLE)->registerCommand("exit", 0, [](ConsoleCommandContext context){SystemManager::getSystem<EngineEvents>(SYSTEM_TYPE_EVENTS)->callEvent(QUIT);});
 
     return true;
@@ -531,10 +570,6 @@ bool Application::startup(GameInstance& instance) {
 bool Application::update(GameInstance& instance, FrameData& frameData) {
     InputSystem& inputSystem = *SystemManager::getSystem<InputSystem>(SYSTEM_TYPE_INPUT);
     auto& applicationFrameData = *static_cast<ApplicationFrameData *>(frameData.applicationFrameData);
-
-    if (!applicationFrameData.worldGeometries.isEmpty()) {
-        applicationFrameData.worldGeometries.clear();
-    }
 
     auto& state = *reinterpret_cast<ApplicationState*>(instance.state);
 
@@ -572,67 +607,67 @@ bool Application::update(GameInstance& instance, FrameData& frameData) {
     double frameTime = 0;
     metrics->getFrameMetrics(fps, frameTime);
 
-    //Update Frustum
-    Vector3f forward = CameraUtils::getForward(camera);
-    Vector3f right = CameraUtils::getRight(camera);
-    Vector3f up = CameraUtils::getUp(camera);
-    state.cameraFrustum = Frustum{CameraUtils::getPosition(camera), forward, right, up, static_cast<float>(state.width) / static_cast<float>(state.height), FF_Math::degreesToRadians(45.0f), 0.1f, 1000.0f};
-
-    //Start world geometries
-    unsigned int drawCount = 0;
-    for (unsigned int worldEntity : state.worldEntities) {
-        if (worldEntity == INVALID_ID_U32) continue;
-
-        Mesh &mesh = *EntityComponentSystem::getComponent<Mesh>(worldEntity);
-
-        if (mesh.generation == INVALID_ID_U8) continue;
-
-        Transform &transform = *EntityComponentSystem::getComponent<Transform>(worldEntity);
-        Mat4 model = TransformUtils::getWorldPos(transform);
-
-         for (unsigned int j = 0; j < mesh.geometryCount; j++) {
-             Geometry &geometry = *mesh.geometries[j];
-
-             //Sphere Detection
-             //     Vector3f minExtents = geometry.extent.min * model;
-             //     Vector3f maxExtents = geometry.extent.max * model;
-             //     float min = FF_Math::min(FF_Math::min(minExtents.x, minExtents.y), minExtents.z);
-             //     float max = FF_Math::max(FF_Math::max(maxExtents.x, maxExtents.y), maxExtents.z);
-             //     float dif = FF_Math::abs(max - min);
-             //     float radius = dif * 0.5f;
-             //
-             //     Vector3f center = geometry.center * model;
-             //
-             //     if (FF_Math::frustumIntersectsSphere(state.cameraFrustum, center, radius)) {
-             //         GeometryRenderData data{};
-             //         data.model = model;
-             //         data.geometry = &geometry;
-             //         data.id = mesh.id;
-             //         frameData.worldGeometries->push(data);
-             //         drawCount++;
-             //     }
-             //
-
-             //Cube Detection
-             Vector3f maxExtents = geometry.extent.max * model;
-             Vector3f center = geometry.center * model;
-             Vector3f halfExtents = {
-                 FF_Math::abs(maxExtents.x - center.x),
-                 FF_Math::abs(maxExtents.y - center.y),
-                 FF_Math::abs(maxExtents.z - center.z)
-             };
-
-             if (FF_Math::frustumIntersectsSquare(state.cameraFrustum, center, halfExtents)) {
-                 GeometryRenderData data{};
-                 data.model = model;
-                 data.geometry = &geometry;
-                 data.id = mesh.id;
-                 applicationFrameData.worldGeometries.push(data);
-                 drawCount++;
-             }
-         }
-
-    }
+    // //Update Frustum
+    // Vector3f forward = CameraUtils::getForward(camera);
+    // Vector3f right = CameraUtils::getRight(camera);
+    // Vector3f up = CameraUtils::getUp(camera);
+    // state.cameraFrustum = Frustum{CameraUtils::getPosition(camera), forward, right, up, static_cast<float>(state.width) / static_cast<float>(state.height), FF_Math::degreesToRadians(45.0f), 0.1f, 1000.0f};
+    //
+    // //Start world geometries
+    // unsigned int drawCount = 0;
+    // for (unsigned int worldEntity : state.worldEntities) {
+    //     if (worldEntity == INVALID_ID_U32) continue;
+    //
+    //     Mesh &mesh = *EntityComponentSystem::getComponent<Mesh>(worldEntity);
+    //
+    //     if (mesh.generation == INVALID_ID_U8) continue;
+    //
+    //     Transform &transform = *EntityComponentSystem::getComponent<Transform>(worldEntity);
+    //     Mat4 model = TransformUtils::getWorldPos(transform);
+    //
+    //      for (unsigned int j = 0; j < mesh.geometryCount; j++) {
+    //          Geometry &geometry = *mesh.geometries[j];
+    //
+    //          //Sphere Detection
+    //          //     Vector3f minExtents = geometry.extent.min * model;
+    //          //     Vector3f maxExtents = geometry.extent.max * model;
+    //          //     float min = FF_Math::min(FF_Math::min(minExtents.x, minExtents.y), minExtents.z);
+    //          //     float max = FF_Math::max(FF_Math::max(maxExtents.x, maxExtents.y), maxExtents.z);
+    //          //     float dif = FF_Math::abs(max - min);
+    //          //     float radius = dif * 0.5f;
+    //          //
+    //          //     Vector3f center = geometry.center * model;
+    //          //
+    //          //     if (FF_Math::frustumIntersectsSphere(state.cameraFrustum, center, radius)) {
+    //          //         GeometryRenderData data{};
+    //          //         data.model = model;
+    //          //         data.geometry = &geometry;
+    //          //         data.id = mesh.id;
+    //          //         frameData.worldGeometries->push(data);
+    //          //         drawCount++;
+    //          //     }
+    //          //
+    //
+    //          //Cube Detection
+    //          Vector3f maxExtents = geometry.extent.max * model;
+    //          Vector3f center = geometry.center * model;
+    //          Vector3f halfExtents = {
+    //              FF_Math::abs(maxExtents.x - center.x),
+    //              FF_Math::abs(maxExtents.y - center.y),
+    //              FF_Math::abs(maxExtents.z - center.z)
+    //          };
+    //
+    //          if (FF_Math::frustumIntersectsSquare(state.cameraFrustum, center, halfExtents)) {
+    //              GeometryRenderData data{};
+    //              data.model = model;
+    //              data.geometry = &geometry;
+    //              data.id = mesh.id;
+    //              applicationFrameData.worldGeometries.push(data);
+    //              drawCount++;
+    //          }
+    //      }
+    //
+    // }
 
     //Display frame data on UI Text.
     String display = "-----Debug Data-----\nFPS: " + toString(fps, 1) + "(" + toString(frameTime, 1) + "ms)\n" +
@@ -643,7 +678,7 @@ bool Application::update(GameInstance& instance, FrameData& frameData) {
                      "NDC: X=" + toString(ndcMouseX, 6) + " Y=" + toString(ndcMouseY, 6) + "\n" +
                      "Hovered: ";
     display += state.hoveredId == INVALID_ID_U32 ? "None" : toString(state.hoveredId);
-    display += " Drawn Geometries: " + toString(drawCount) + "\n";
+    display += " Drawn Geometries: " + toString(frameData.drawCount) + "\n";
     display += "V-SYNC: ";
     display += SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->rendererHasFlag(RENDERER_CONFIG_FLAG_VSYNC) ? "ON" : "OFF";
     display += "\nUpdate Time: " + toString(state.lastUpdateTime * 1000000, 3) + "us Render Time: " + toString(state.renderClock.getElapsedTime() * 1000000, 3) + "us";
@@ -715,7 +750,7 @@ bool Application::render(GameInstance &instance, FrameData& frameData, RenderPac
     ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
     ApplicationFrameData& applicationFrameData = *static_cast<ApplicationFrameData *>(frameData.applicationFrameData);
 
-    RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
+    RenderViewSystem& renderViewSystem = *SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW);
 
     state.renderClock.start();
 
@@ -724,16 +759,13 @@ bool Application::render(GameInstance &instance, FrameData& frameData, RenderPac
     for (unsigned int i = 0; i < packet.viewCount; i++) {
         std::construct_at(&packet.views[i]);
     }
+    packet.views[0].renderView = renderViewSystem.getRenderView("Fox_Fire_Skybox_View");
+    packet.views[1].renderView = renderViewSystem.getRenderView("Fox_Fire_World_View");
+    packet.views[2].renderView = renderViewSystem.getRenderView("Fox_Fire_UI_View");
+    packet.views[3].renderView = renderViewSystem.getRenderView("Fox_Fire_Pick_View");
 
-    SkyboxPacketData skyboxPacketData{};
-    skyboxPacketData.skybox = &state.skybox;
-    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Skybox_View"), &skyboxPacketData, packet.views[0], *frameData.frameAllocator)) {
-        Logger::logError("Failed to build skybox packet.");
-        return false;
-    }
-
-    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_World_View"), &applicationFrameData.worldGeometries, packet.views[1], *frameData.frameAllocator)) {
-        Logger::logError("Failed to build world packet.");
+    if (!state.mainScene.setupRenderPacket(frameData, packet, state.worldCamera, static_cast<float>(state.width) / static_cast<float>(state.height))) {
+        Logger::logError("Main scene failed to setup render packet.");
         return false;
     }
 
@@ -760,18 +792,18 @@ bool Application::render(GameInstance &instance, FrameData& frameData, RenderPac
         texts[3] = &state.debugConsole.getEntry();
     }
     uiPacketData.texts = texts;
-    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_UI_View"), &uiPacketData, packet.views[2], *frameData.frameAllocator)) {
+    if (!renderViewSystem.buildPacket(renderViewSystem.getRenderView("Fox_Fire_UI_View"), &uiPacketData, packet.views[2], *frameData.frameAllocator)) {
         Logger::logError("Failed to build ui packet.");
         return false;
     }
 
     PickPacketData pickPacketData{};
     pickPacketData.uiMeshData = uiPacketData.meshData;
-    pickPacketData.worldMeshData = &applicationFrameData.worldGeometries;
+    pickPacketData.worldMeshData = &packet.views[1].geometries;
     pickPacketData.texts = uiPacketData.texts;
     pickPacketData.textCount = uiPacketData.textCount;
 
-    if (!renderSystem.buildPacket(SystemManager::getSystem<RenderViewSystem>(SYSTEM_TYPE_RENDER_VIEW)->getRenderView("Fox_Fire_Pick_View"), &pickPacketData, packet.views[3], *frameData.frameAllocator)) {
+    if (!renderViewSystem.buildPacket(renderViewSystem.getRenderView("Fox_Fire_Pick_View"), &pickPacketData, packet.views[3], *frameData.frameAllocator)) {
         Logger::logError("Failed to build pick packet.");
         return false;
     }

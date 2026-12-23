@@ -67,7 +67,6 @@ public:
 
     [[nodiscard]] bool drawFrame(const RenderPacket &packet, FrameData &frameData);
     void onResize(unsigned short width, unsigned short height);
-    bool buildPacket(IRenderView *renderView, void *meshData, RenderViewPacket &packet, LinearAllocator &allocator);
 
     bool acquireInstanceResources(const Shader &shader, unsigned int &outInstanceId, TextureMap **maps) const;
     bool createRenderBuffer(RenderBufferType type, ULong size, bool useFreeList, RenderBuffer& outBuffer) const;

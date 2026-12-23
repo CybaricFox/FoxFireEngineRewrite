@@ -63,3 +63,36 @@ void EntityManager::copyFromTemplate(Entity &entity, const unsigned int id) {
 
     count++;
 }
+
+void EntityManager::removeInstance(const unsigned int id) {
+    EntityInstance* instance = nullptr;
+    unsigned int index = 0;
+
+    for (; index < instances.getLength(); index++) {
+        if (instances[index]->id == id) {
+            instance = instances[index];
+            break;
+        }
+    }
+
+    if (instance == nullptr) {
+        Logger::logError("Cannot remove instance " + toString(id) + ". Failed to find instance.");
+        return;
+    }
+
+    //Remove the lookup
+    instances.pop(index);
+
+    //Remove the old instance
+    auto componentToRemove = reinterpret_cast<EntityComponent *>(reinterpret_cast<unsigned char *>(instance) + sizeof(EntityInstance));
+    unsigned int newCount = 0;
+    while (newCount < instance->componentCount) {
+        const unsigned long componentSize = componentToRemove->getComponentSize();
+        componentToRemove->onRemoveComponent(id);
+        std::destroy_at(componentToRemove);
+        componentToRemove = reinterpret_cast<EntityComponent*>(reinterpret_cast<unsigned char*>(componentToRemove) + componentSize);
+        newCount++;
+    }
+
+    allocator.free(instance);
+}

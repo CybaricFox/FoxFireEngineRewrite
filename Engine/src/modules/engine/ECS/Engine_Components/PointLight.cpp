@@ -11,3 +11,7 @@
 void PointLightComponent::onAddComponent(const unsigned int entityId) {
     SystemManager::getSystem<LightSystem>(SYSTEM_TYPE_LIGHT)->addPointLight(entityId);
 }
+
+void PointLightComponent::onRemoveComponent(const unsigned int entityId) {
+    SystemManager::getSystem<LightSystem>(SYSTEM_TYPE_LIGHT)->removePointLight(entityId);
+}

@@ -33,4 +33,5 @@ struct FOXFIRE_API PointLightComponent final : EntityComponentWrapper<PointLight
     PointLight pointLight{};
 
     void onAddComponent(unsigned int entityId) override;
+    void onRemoveComponent(unsigned int entityId) override;
 };

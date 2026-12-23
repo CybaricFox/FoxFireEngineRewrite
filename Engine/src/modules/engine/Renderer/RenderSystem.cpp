@@ -173,10 +173,6 @@ void RenderSystem::resizeTexture(Texture &texture, const unsigned int width, con
     backend->resizeTexture(texture, width, height);
 }
 
-bool RenderSystem::buildPacket(IRenderView *renderView, void* meshData, RenderViewPacket &packet, LinearAllocator& allocator) {
-    return renderView->buildPacket(meshData, packet, allocator);
-}
-
 bool RenderSystem::acquireInstanceResources(const Shader &shader, unsigned int &outInstanceId, TextureMap **maps) const {
     return backend->acquireInstanceResources(shader, outInstanceId, maps);
 }

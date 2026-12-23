@@ -11,6 +11,7 @@ struct FrameData {
     /** @brief total time the application has been running **/
     double totalTime = 0;
     LinearAllocator* frameAllocator = nullptr;
+    unsigned int drawCount = 0;
 
     void* applicationFrameData = nullptr;
 };

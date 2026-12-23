@@ -14,15 +14,16 @@ unsigned int MeshUtils::loadMeshSuccess(void *params) {
     MeshParams& meshParams = *static_cast<MeshParams *>(params);
     const auto geometryConfigs = static_cast<DynamicArray<GeometryConfig>*>(meshParams.meshResource.data);
 
-    Mesh& mesh = *EntityComponentSystem::getComponent<Mesh>(meshParams.meshEntity);
+    Mesh& mesh = *meshParams.mesh;
+    GeometrySystem& geometrySystem = *SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY);
 
     mesh.geometryCount = meshParams.meshResource.dataSize;
     mesh.geometries.initialize(mesh.geometryCount);
     for (unsigned int i = 0; i < mesh.geometryCount; i++) {
-        mesh.geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry((*geometryConfigs)[i], true));
+        mesh.geometries.push(&geometrySystem.acquireGeometry((*geometryConfigs)[i], true));
     }
 
-    mesh.generation++;
+    mesh.generation = 0;
 
     Logger::logDebug("Successfully loaded mesh " + meshParams.name);
 
@@ -52,13 +53,12 @@ void MeshUtils::shutdownIdTracker() {
     meshIdGenerator.shutdown();
 }
 
-bool MeshUtils::loadMeshFromResource(const String &name, const unsigned int meshEntity) {
-    Mesh& mesh = *EntityComponentSystem::getComponent<Mesh>(meshEntity);
+bool MeshUtils::loadMeshFromResource(const String &name, Mesh& mesh) {
     mesh.generation = INVALID_ID_U8;
 
     MeshParams params{};
     params.name = name;
-    params.meshEntity = meshEntity;
+    params.mesh = &mesh;
     params.meshResource = Resource{};
 
     const JobContext context = JobSystem::getInstance().createJob<MeshParams, MeshParams>(loadMeshStart, loadMeshSuccess, loadMeshFailed, &params);
@@ -67,19 +67,8 @@ bool MeshUtils::loadMeshFromResource(const String &name, const unsigned int mesh
     return true;
 }
 
-void MeshUtils::unloadMesh(const unsigned int meshEntity) {
-    Mesh* mesh = EntityComponentSystem::getComponent<Mesh>(meshEntity);
-    if (!mesh) return;
-
-    for (unsigned int i = 0; i < mesh->geometryCount; i++) {
-        SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->releaseGeometry(*mesh->geometries[i]);
-    }
-
-    mesh->geometries.shutdown();
-    mesh->generation = INVALID_ID_U8;
-}
-
 unsigned int MeshUtils::generateMeshId(Mesh *mesh) {
+    if (mesh->id != INVALID_ID_U32) {return mesh->id;}
     return meshIdGenerator.acquireId(mesh);
 }
 
@@ -91,4 +80,66 @@ void MeshUtils::freeMesh(const unsigned int id, const Mesh* mesh) {
     if (mesh == nullptr || mesh != meshIdGenerator.getInstance(id)) return;
 
     meshIdGenerator.freeId(id);
+}
+
+bool MeshUtils::createMesh(const MeshConfig& config, Mesh &mesh) {
+    mesh.config = config;
+    return true;
+}
+
+bool MeshUtils::initializeMesh(Mesh &mesh) {
+    if (!mesh.config.resource.isEmpty()) return true;
+
+    if (mesh.config.geometryConfigs == nullptr) return false;
+
+    mesh.geometryCount = mesh.config.geometryCount;
+    mesh.geometries.initialize(mesh.geometryCount);
+
+    return true;
+}
+
+bool MeshUtils::loadMesh(Mesh &mesh) {
+    mesh.id = generateMeshId(&mesh);
+
+    if (!mesh.config.resource.isEmpty()) return loadMeshFromResource(mesh.config.resource, mesh);
+
+    //mesh is allowed to be blank
+    if (mesh.config.geometryConfigs == nullptr) return false;
+
+    GeometrySystem& geometrySystem = *SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY);
+
+    for (unsigned int i = 0; i < mesh.config.geometryCount; i++) {
+        mesh.geometries[i] = &geometrySystem.acquireGeometry(mesh.config.geometryConfigs[i], true);
+        mesh.generation = 0;
+        GeometryUtils::destroyConfig(&mesh.config.geometryConfigs[i]);
+    }
+
+    FF_Memory::ff_free_recursive<GeometryConfig>(mesh.config.geometryConfigs, ARRAY, mesh.config.geometryCount);
+    mesh.config.geometryConfigs = nullptr;
+    mesh.config.geometryCount = 0;
+
+    return true;
+}
+
+bool MeshUtils::unloadMesh(Mesh &mesh) {
+    for (unsigned int i = 0; i < mesh.geometryCount; i++) {
+        SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->releaseGeometry(*mesh.geometries[i]);
+    }
+
+    mesh.geometries.shutdown();
+    mesh.generation = INVALID_ID_U8;
+    freeMesh(mesh.id, &mesh);
+
+    return true;
+}
+
+bool MeshUtils::destroyMesh(Mesh &mesh) {
+    if (mesh.geometries.getCapacity() == 0) return false;
+
+    if (!unloadMesh(mesh)) {
+        Logger::logError("Failed to unload mesh.");
+        return false;
+    }
+
+    return true;
 }

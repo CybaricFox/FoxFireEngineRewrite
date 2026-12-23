@@ -28,6 +28,7 @@ struct EntityComponent {
      */
     virtual EntityComponent* copyTo(void* destination) const = 0;
     virtual void onAddComponent(unsigned int entityId) {}
+    virtual void onRemoveComponent(unsigned int entityId) {}
 };
 
 /**

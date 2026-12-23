@@ -5,6 +5,7 @@
 #include "src/modules/engine/Core/Consoles/DebugConsole.h"
 #include "src/modules/engine/ECS/Engine_ECS_Systems/LightSystem.h"
 #include "src/modules/engine/Library/Clock.h"
+#include "src/modules/engine/Resources/Scene.h"
 #include "src/modules/engine/Resources/Skybox.h"
 
 struct ApplicationState : BaseApplicationState {
@@ -14,7 +15,6 @@ struct ApplicationState : BaseApplicationState {
     Skybox skybox{};
     unsigned int worldEntities[10]{};
     unsigned int uiEntities[10]{};
-    unsigned int maxwell = INVALID_ID_U32;
     bool bModelsLoaded = false;
     UIText bitmapText{};
     UIText systemText{};
@@ -29,19 +29,11 @@ struct ApplicationState : BaseApplicationState {
     double lastRenderTime = 0;
     DirectionalLight directionalLight{};
     unsigned int pointLightEntities[3]{};
+    Scene mainScene{};
 };
 
 struct ApplicationFrameData {
-    DynamicArray<GeometryRenderData> worldGeometries{};
-
-    ApplicationFrameData() {
-        worldGeometries.initialize(512);
-    }
-    ~ApplicationFrameData() {
-        if (worldGeometries.getCapacity() != 0) {
-            worldGeometries.shutdown();
-        }
-    }
+    int temp = 0;
 };
 
 class Application final : public IApplication {

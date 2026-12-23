@@ -6,17 +6,8 @@
 
 #include "src/modules/engine/ECS/Engine_ECS_Systems/MeshUtils.h"
 
-Mesh::Mesh() {
-    id = MeshUtils::generateMeshId(this);
-}
-
-Mesh::~Mesh() {
-    geometries.shutdown();
-    MeshUtils::freeMesh(id, this);
-}
-
 Mesh::Mesh(const Mesh &other)
-    : geometryCount(other.geometryCount), generation(other.generation) {
+    : config(other.config), geometryCount(other.geometryCount), generation(other.generation) {
         if (other.id == INVALID_ID_U32) {
             id = MeshUtils::generateMeshId(this);
         } else {
@@ -31,6 +22,10 @@ Mesh::Mesh(const Mesh &other)
                 geometries.push(geometry);
             }
         }
+}
+
+void Mesh::onRemoveComponent(unsigned int entityId) {
+    MeshUtils::unloadMesh(*this);
 }
 
 

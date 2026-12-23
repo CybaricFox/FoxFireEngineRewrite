@@ -115,7 +115,7 @@ bool RenderViewSystem::createRenderpass(RenderpassConfig& config, Renderpass& ou
         }
     }
 
-    return renderSystem->createRenderpass(config, outRenderpass);
+    return SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER)->createRenderpass(config, outRenderpass);
 }
 
 void RenderViewSystem::resize(const unsigned int width, const unsigned int height) {
@@ -129,22 +129,28 @@ bool RenderViewSystem::render(IRenderView &renderView, RenderViewPacket &packet,
     return renderView.render(packet, frameNumber, targetIndex);
 }
 
+bool RenderViewSystem::buildPacket(IRenderView *renderView, void *meshData, RenderViewPacket &packet, LinearAllocator &allocator) {
+    return renderView->buildPacket(meshData, packet, allocator);
+}
+
 void RenderViewSystem::regenerateRenderTargets(IRenderView &view) const {
+    const RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
+
     for (ULong i = 0; i < view.getRenderpassCount(); i++) {
         Renderpass& renderpass = view.getRenderpass(i);
 
         for (unsigned char j = 0; j < renderpass.getRenderTargetCount(); j++) {
             RenderTarget& target = renderpass.getRenderTarget(j);
-            renderSystem->destroyRenderTarget(target, false);
+            renderSystem.destroyRenderTarget(target, false);
 
             for (unsigned int a = 0; a < target.attachmentCount; a++) {
                 RenderTargetAttachment& attachment = target.attachments[a];
 
                 if (attachment.source == RENDER_TARGET_ATTACHMENT_SOURCE_DEFAULT) {
                     if (attachment.type == RENDER_TARGET_ATTACHMENT_TYPE_COLOR) {
-                        attachment.texture = renderSystem->getWindowAttachment(j);
+                        attachment.texture = renderSystem.getWindowAttachment(j);
                     } else if (attachment.type == RENDER_TARGET_ATTACHMENT_TYPE_DEPTH) {
-                        attachment.texture = renderSystem->getDepthAttachment(j);
+                        attachment.texture = renderSystem.getDepthAttachment(j);
                     } else {
                         Logger::logFatal("Unsupported attachment type: " + toString(attachment.type));
                     }
@@ -155,13 +161,12 @@ void RenderViewSystem::regenerateRenderTargets(IRenderView &view) const {
                 }
             }
 
-            renderSystem->createRenderTarget(target.attachmentCount, target.attachments,renderpass, target.attachments[0].texture->width, target.attachments[0].texture->height,renderpass.getRenderTarget(j));
+            renderSystem.createRenderTarget(target.attachmentCount, target.attachments,renderpass, target.attachments[0].texture->width, target.attachments[0].texture->height,renderpass.getRenderTarget(j));
         }
     }
 }
 
 bool RenderViewSystem::initializeSystem(ISystemConfig* newConfig) {
-    renderSystem = SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
     const RenderViewSystemConfig& config = *reinterpret_cast<RenderViewSystemConfig *>(newConfig);
     if (config.maxViewCount == 0) {
         Logger::logFatal("Render view system config must have a max view count higher than 0!");
@@ -175,6 +180,7 @@ bool RenderViewSystem::initializeSystem(ISystemConfig* newConfig) {
 }
 
 void RenderViewSystem::shutdownSystem() {
+    const RenderSystem& renderSystem = *SystemManager::getSystem<RenderSystem>(SYSTEM_TYPE_RENDER);
     for (IRenderView** viewPtr : assets.getAssetsAsArray()) {
         IRenderView* view = *viewPtr;
 
@@ -182,10 +188,10 @@ void RenderViewSystem::shutdownSystem() {
             Renderpass& renderpass = view->getRenderpass(i);
 
             for (unsigned int j = 0; j < renderpass.getRenderTargetCount(); j++) {
-                renderSystem->destroyRenderTarget(renderpass.getRenderTarget(j), true);
+                renderSystem.destroyRenderTarget(renderpass.getRenderTarget(j), true);
             }
 
-            renderSystem->destroyRenderpass(renderpass);
+            renderSystem.destroyRenderpass(renderpass);
             renderpass.shutdown();
         }
 

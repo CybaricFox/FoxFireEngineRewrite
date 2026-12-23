@@ -23,7 +23,7 @@
 
 struct MeshParams final : ThreadParam<MeshParams> {
     String name{};
-    unsigned int meshEntity = INVALID_ID_U32;
+    Mesh* mesh = nullptr;
     Resource meshResource{};
 };
 
@@ -35,13 +35,17 @@ private:
 
     static InstanceTracker<Mesh> meshIdGenerator;
 
+    static bool loadMeshFromResource(const String &name, Mesh& mesh);
+
 public:
     static void shutdownIdTracker();
-
-    static bool loadMeshFromResource(const String &name, unsigned int meshEntity);
-    static void unloadMesh(unsigned int meshEntity);
 
     static unsigned int generateMeshId(Mesh* mesh);
     static void moveMeshLocation(unsigned int id, Mesh* mesh);
     static void freeMesh(unsigned int id, const Mesh *mesh);
+    static bool createMesh(const MeshConfig& config, Mesh& mesh);
+    static bool initializeMesh(Mesh& mesh);
+    static bool loadMesh(Mesh& mesh);
+    static bool unloadMesh(Mesh& mesh);
+    static bool destroyMesh(Mesh& mesh);
 };

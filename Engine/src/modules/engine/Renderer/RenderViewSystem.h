@@ -25,8 +25,6 @@ struct RenderViewSystemConfig : ISystemConfig {
 
 class FOXFIRE_API RenderViewSystem final : public ISystem{
 private:
-    RenderSystem* renderSystem = nullptr;
-
     AssetMap<IRenderView*> assets{};
     unsigned int maxViewCount = 0;
 
@@ -46,4 +44,5 @@ public:
     void resize(unsigned int width, unsigned int height);
 
     bool render(IRenderView &renderView, RenderViewPacket &packet, unsigned long frameNumber, unsigned long targetIndex) const;
+    bool buildPacket(IRenderView *renderView, void *meshData, RenderViewPacket &packet, LinearAllocator &allocator);
 };

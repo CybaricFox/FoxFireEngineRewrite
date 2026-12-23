@@ -95,6 +95,7 @@ public:
      * @return New instance of the entity.
      */
     static unsigned int createEntity(const String &name);
+    static void destroyEntity(unsigned int id);
 
     /**
      * @brief Creates a new entity.
