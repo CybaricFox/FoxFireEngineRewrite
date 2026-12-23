@@ -381,8 +381,18 @@ bool Application::startup(GameInstance& instance) {
     state.systemText.setPosition({50, 250, 0});
 
     //Create Skybox
-    if (!state.skybox.initialize("Maxwell_Skybox")) {
+    SkyboxConfig skyboxConfig{};
+    skyboxConfig.name = "Maxwell_Skybox";
+    if (!state.skybox.create(skyboxConfig)) {
+        Logger::logError("Failed to create skybox.");
+        return false;
+    }
+    if (!state.skybox.initialize()) {
         Logger::logError("Failed to initialize skybox.");
+        return false;
+    }
+    if (!state.skybox.load()) {
+        Logger::logError("Failed to load skybox.");
         return false;
     }
 
@@ -396,7 +406,8 @@ bool Application::startup(GameInstance& instance) {
     Mesh& world1 = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[0]);
     world1.geometryCount = 1;
     world1.geometries.initialize(world1.geometryCount);
-    GeometryConfig geometryConfig = SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(10, 10, 10, 1, 1, "Test_Cube_1", "MaterialTemplate");
+    GeometryConfig geometryConfig{};
+    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(10, 10, 10, 1, 1, "Test_Cube_1", "MaterialTemplate", geometryConfig);
     world1.geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(geometryConfig, true));
     world1.generation = 0;
     GeometryUtils::destroyConfig(&geometryConfig);
@@ -405,7 +416,8 @@ bool Application::startup(GameInstance& instance) {
     Mesh& world2 = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[1]);
     world2.geometryCount = 1;
     world2.geometries.initialize(world2.geometryCount);
-    GeometryConfig geometryConfig2 = SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(5, 5, 5, 1, 1, "Test_Cube_2", "MaterialTemplate");
+    GeometryConfig geometryConfig2{};
+    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(5, 5, 5, 1, 1, "Test_Cube_2", "MaterialTemplate", geometryConfig2);
     world2.geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(geometryConfig2, true));
     Transform& world2Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]);
     world2Transform.parent = state.worldEntities[0];
@@ -418,7 +430,8 @@ bool Application::startup(GameInstance& instance) {
     Mesh* world3 = EntityComponentSystem::getComponent<Mesh>(state.worldEntities[2]);
     world3->geometryCount = 1;
     world3->geometries.initialize(world3->geometryCount);
-    GeometryConfig geometryConfig3 = SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(2, 2, 2, 1, 1, "Test_Cube_3", "MaterialTemplate");
+    GeometryConfig geometryConfig3{};
+    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(2, 2, 2, 1, 1, "Test_Cube_3", "MaterialTemplate", geometryConfig3);
     world3->geometries.push(&SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->acquireGeometry(geometryConfig3, true));
     Transform& world3Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]);
     world3Transform.position = Vector3f{5, 0, 1};

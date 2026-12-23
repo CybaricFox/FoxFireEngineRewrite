@@ -31,11 +31,11 @@ private:
     /**
      * @brief How many lines to display
      */
-    int lineDisplayCount = 0;
+    unsigned int lineDisplayCount = 0;
     /**
      * @brief How many lines offset from the most recent (Allows scrolling)
      */
-    int lineOffset = 0;
+    unsigned int lineOffset = 0;
     DynamicArray<String> lines{};
     bool bIsDirty = false;
     bool bIsVisible = false;
@@ -44,7 +44,7 @@ private:
      */
     UIText text{};
     DynamicArray<CommandHistoryEntry> commandHistory{};
-    int historyOffset = -1;
+    unsigned int historyOffset = -1;
 
     void onInputRelease(EngineEventContext context);
 

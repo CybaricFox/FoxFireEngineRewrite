@@ -83,9 +83,11 @@ public:
      * @param yTile
      * @param name
      * @param materialName
+     * @param outConfig
      * @return
      */
-    GeometryConfig generatePlaneConfig(float width, float height, unsigned int xCount, unsigned int yCount, float xTile, float yTile, const String &name, const String &materialName);
+    void generatePlaneConfig(float width, float height, unsigned int xCount, unsigned int yCount, float xTile, float yTile, const String &name, const
+                             String &materialName, GeometryConfig &outConfig);
 
     /**
      * @brief Generates a cube from the given arguments.
@@ -96,9 +98,12 @@ public:
      * @param yTile
      * @param name
      * @param materialName
+     * @param outConfig
+     * @param outConfig
      * @return
      */
-    GeometryConfig generateCubeConfig(float width, float height, float depth, float xTile, float yTile, const String &name, const String &materialName);
+    void generateCubeConfig(float width, float height, float depth, float xTile, float yTile, const String &name, const String &materialName, GeometryConfig
+                            &outConfig);
 
     /**
      * @brief Fetches geometry from where the user stores it, or creates it if it doesn't exist.

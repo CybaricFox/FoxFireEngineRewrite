@@ -36,7 +36,7 @@ private:
     /** @brief Handler for the log file */
     FileHandler logHandler{};
 
-    static IApplication* application;
+    IApplication* application = nullptr;
 
     LinearAllocator frameAllocator{};
     FrameData frameData{};
@@ -100,9 +100,9 @@ public:
      */
     void initialize();
 
-    static ULong getApplicationStateSize() {return application->getStateSize();}
+    static ULong getApplicationStateSize() {return instance->application->getStateSize();}
     static PluginLibrary& getApplicationLibrary() {return instance->plugins[0];}
-    static IApplication* getApplication() {return application;}
+    static IApplication* getApplication() {return instance->application;}
     static Engine& getEngine() {return *instance;}
 
     FrameData& getFrameData() {return frameData;}
@@ -113,7 +113,7 @@ public:
      * @param newApplication
      * @param newApplication
      */
-    static void setApplication(IApplication *newApplication);
+    void setApplication(IApplication *newApplication);
     void setGameInstance(const GameInstance& newGameInstance);
 
     /**

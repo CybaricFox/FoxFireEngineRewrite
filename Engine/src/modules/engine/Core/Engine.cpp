@@ -16,7 +16,6 @@
 #include "src/modules/engine/Library/UUID.h"
 #include "src/modules/system/FoxFire_Renders/WorldRenderView.h"
 
-IApplication* Engine::application = nullptr;
 Engine* Engine::instance = nullptr;
 
 void Engine::startup()

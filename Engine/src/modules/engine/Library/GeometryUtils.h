@@ -147,6 +147,9 @@ public:
  * @brief Holds config data for a piece of geometry
  */
 struct GeometryConfig {
+    GeometryConfig & operator=(const GeometryConfig &other) = delete;
+    GeometryConfig & operator=(GeometryConfig &&other) noexcept = delete;
+
     /** @brief Vertex data */
     VertexGeometryData vertices{};
     /** @brief Index data */

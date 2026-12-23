@@ -114,7 +114,7 @@ void GeometrySystem::shutdownSystem() {
     geometries.shutdown();
 }
 
-GeometryConfig GeometrySystem::generatePlaneConfig(float width, float height, unsigned int xCount, unsigned int yCount, float xTile, float yTile, const String &name, const String &materialName) {
+void GeometrySystem::generatePlaneConfig(float width, float height, unsigned int xCount, unsigned int yCount, float xTile, float yTile, const String &name, const String &materialName, GeometryConfig& outConfig) {
     if (width == 0) {
         Logger::logWarn("Plane width cannot be 0.");
         width = 1;
@@ -140,9 +140,8 @@ GeometryConfig GeometrySystem::generatePlaneConfig(float width, float height, un
         yTile = 1;
     }
 
-    GeometryConfig config{};
-    config.vertices.initialize<Vertex3d>(xCount * yCount * 4);
-    config.indices.initialize<unsigned int>(xCount * yCount * 6);
+    outConfig.vertices.initialize<Vertex3d>(xCount * yCount * 4);
+    outConfig.indices.initialize<unsigned int>(xCount * yCount * 6);
 
     const float segmentWidth = width / static_cast<float>(xCount);
     const float segmentHeight = height / static_cast<float>(yCount);
@@ -161,10 +160,10 @@ GeometryConfig GeometrySystem::generatePlaneConfig(float width, float height, un
             const float maxUVY = (static_cast<float>(y + 1) / static_cast<float>(yCount)) * yTile;
 
             const unsigned int vOffset = ((y * xCount) + x) * 4;
-            const auto v0 = reinterpret_cast<Vertex3d *>(config.vertices.getVertex(vOffset + 0));
-            const auto v1 = reinterpret_cast<Vertex3d *>(config.vertices.getVertex(vOffset + 1));
-            const auto v2 = reinterpret_cast<Vertex3d *>(config.vertices.getVertex(vOffset + 2));
-            const auto v3 = reinterpret_cast<Vertex3d *>(config.vertices.getVertex(vOffset + 3));
+            const auto v0 = reinterpret_cast<Vertex3d *>(outConfig.vertices.getVertex(vOffset + 0));
+            const auto v1 = reinterpret_cast<Vertex3d *>(outConfig.vertices.getVertex(vOffset + 1));
+            const auto v2 = reinterpret_cast<Vertex3d *>(outConfig.vertices.getVertex(vOffset + 2));
+            const auto v3 = reinterpret_cast<Vertex3d *>(outConfig.vertices.getVertex(vOffset + 3));
 
             v0->position.x = minX;
             v0->position.y = minY;
@@ -187,31 +186,29 @@ GeometryConfig GeometrySystem::generatePlaneConfig(float width, float height, un
             v3->textureCoordinate.y = minUVY;
 
             const unsigned int iOffset = ((y * xCount) + x) * 6;
-            config.indices.setIndex(vOffset + 0, iOffset + 0);
-            config.indices.setIndex(vOffset + 1, iOffset + 1);
-            config.indices.setIndex(vOffset + 2, iOffset + 2);
-            config.indices.setIndex(vOffset + 0, iOffset + 3);
-            config.indices.setIndex(vOffset + 3, iOffset + 4);
-            config.indices.setIndex(vOffset + 1, iOffset + 5);
+            outConfig.indices.setIndex(vOffset + 0, iOffset + 0);
+            outConfig.indices.setIndex(vOffset + 1, iOffset + 1);
+            outConfig.indices.setIndex(vOffset + 2, iOffset + 2);
+            outConfig.indices.setIndex(vOffset + 0, iOffset + 3);
+            outConfig.indices.setIndex(vOffset + 3, iOffset + 4);
+            outConfig.indices.setIndex(vOffset + 1, iOffset + 5);
         }
     }
 
     if (!name.isEmpty()) {
-        config.name = name;
+        outConfig.name = name;
     } else {
-        config.name = DEFAULT_GEOMETRY_NAME;
+        outConfig.name = DEFAULT_GEOMETRY_NAME;
     }
 
     if (!materialName.isEmpty()) {
-        config.materialName = materialName;
+        outConfig.materialName = materialName;
     } else {
-        config.materialName = DEFAULT_MATERIAL_NAME;
+        outConfig.materialName = DEFAULT_MATERIAL_NAME;
     }
-
-    return config;
 }
 
-GeometryConfig GeometrySystem::generateCubeConfig(float width, float height, float depth, float xTile, float yTile, const String &name, const String &materialName) {
+void GeometrySystem::generateCubeConfig(float width, float height, float depth, float xTile, float yTile, const String &name, const String &materialName, GeometryConfig& outConfig) {
     if (width == 0) {
         Logger::logWarn("Plane width cannot be 0.");
         width = 1;
@@ -229,9 +226,8 @@ GeometryConfig GeometrySystem::generateCubeConfig(float width, float height, flo
         yTile = 1;
     }
 
-    GeometryConfig config{};
-    config.vertices.initialize<Vertex3d>(4 * 6);
-    config.indices.initialize<unsigned int>(6 * 6);
+    outConfig.vertices.initialize<Vertex3d>(4 * 6);
+    outConfig.indices.initialize<unsigned int>(6 * 6);
 
     const float halfWidth = width * 0.5f;
     const float halfHeight = height * 0.5f;
@@ -247,9 +243,9 @@ GeometryConfig GeometrySystem::generateCubeConfig(float width, float height, flo
     const float maxUVX = xTile;
     const float maxUVY = yTile;
 
-    config.minExtent = {minX, minY, minZ};
-    config.maxExtent = {maxX, maxY, maxZ};
-    config.center = {0, 0, 0};
+    outConfig.minExtent = {minX, minY, minZ};
+    outConfig.maxExtent = {maxX, maxY, maxZ};
+    outConfig.center = {0, 0, 0};
 
     Vertex3d vertices[24]{};
 
@@ -332,35 +328,33 @@ GeometryConfig GeometrySystem::generateCubeConfig(float width, float height, flo
     vertices[(5 * 4) + 3].normal = {0, 1, 0};
 
     for (unsigned int i = 0; i < 24; i++) {
-        config.vertices.setVertex(&vertices[i], i);
+        outConfig.vertices.setVertex(&vertices[i], i);
     }
 
     for (unsigned int i = 0; i < 6; i++) {
         const unsigned int vOffset = i * 4;
         const unsigned int iOffset = i * 6;
-        config.indices.setIndex(vOffset + 0, iOffset + 0);
-        config.indices.setIndex(vOffset + 1, iOffset + 1);
-        config.indices.setIndex(vOffset + 2, iOffset + 2);
-        config.indices.setIndex(vOffset + 0, iOffset + 3);
-        config.indices.setIndex(vOffset + 3, iOffset + 4);
-        config.indices.setIndex(vOffset + 1, iOffset + 5);
+        outConfig.indices.setIndex(vOffset + 0, iOffset + 0);
+        outConfig.indices.setIndex(vOffset + 1, iOffset + 1);
+        outConfig.indices.setIndex(vOffset + 2, iOffset + 2);
+        outConfig.indices.setIndex(vOffset + 0, iOffset + 3);
+        outConfig.indices.setIndex(vOffset + 3, iOffset + 4);
+        outConfig.indices.setIndex(vOffset + 1, iOffset + 5);
     }
 
     if (!name.isEmpty()) {
-        config.name = name;
+        outConfig.name = name;
     } else {
-        config.name = DEFAULT_GEOMETRY_NAME;
+        outConfig.name = DEFAULT_GEOMETRY_NAME;
     }
 
     if (!materialName.isEmpty()) {
-        config.materialName = materialName;
+        outConfig.materialName = materialName;
     } else {
-        config.materialName = DEFAULT_MATERIAL_NAME;
+        outConfig.materialName = DEFAULT_MATERIAL_NAME;
     }
 
-    GeometryUtils::generateTangents(config.vertices.getCount(), config.vertices.getVertex(0), config.indices.getCount(), config.indices.getIndex(0));
-
-    return config;
+    GeometryUtils::generateTangents(outConfig.vertices.getCount(), outConfig.vertices.getVertex(0), outConfig.indices.getCount(), outConfig.indices.getIndex(0));
 }
 
 Geometry & GeometrySystem::acquireGeometry(GeometryConfig &config, const bool autoRelease) {
