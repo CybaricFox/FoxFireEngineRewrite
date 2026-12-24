@@ -37,19 +37,14 @@ bool Scene::initialize() {
     return true;
 }
 
-bool Scene::shutdown() {
-    if (state == SCENE_STATE_LOADED) {
+bool Scene::update(FrameData &frameData) {
+    if (state == SCENE_STATE_UNLOADING) {
+        Logger::logDebug("Unloading scene");
         if (!unload()) {
-            Logger::logError("Failed to unload scene during shutdown.");
-            return false;
+            Logger::logError("Failed to shutdown scene");
         }
     }
 
-    entityIds.shutdown();
-    directionalLight = nullptr;
-    skybox = nullptr;
-
-    state = SCENE_STATE_UNINITIALIZED;
     return true;
 }
 
@@ -86,9 +81,11 @@ bool Scene::load() {
     return true;
 }
 
-bool Scene::unload() {
+void Scene::startUnload() {
     state = SCENE_STATE_UNLOADING;
+}
 
+bool Scene::unload() {
     if (skybox) {
         if (!skybox->unload()) {
             Logger::logError("Failed to unload skybox in main scene!");
@@ -99,6 +96,7 @@ bool Scene::unload() {
     for (unsigned int i = 0; i < entityIds.getLength(); i++) {
         EntityComponentSystem::destroyEntity(entityIds[i]);
     }
+    entityIds.shutdown();
 
     if (directionalLight) {
         if (!removeDirectionalLight(directionalLight)) {
@@ -107,6 +105,7 @@ bool Scene::unload() {
     }
 
     state = SCENE_STATE_UNLOADED;
+    state = SCENE_STATE_UNINITIALIZED;
     return true;
 }
 

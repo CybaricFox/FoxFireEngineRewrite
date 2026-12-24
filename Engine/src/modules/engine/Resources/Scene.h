@@ -52,13 +52,13 @@ private:
 
 public:
     bool initialize();
-    bool shutdown();
     bool update(FrameData& frameData);
 
     [[nodiscard]] SceneState getState() const {return state;}
 
     bool create(void* config);
     bool load();
+    void startUnload();
     bool unload();
     [[nodiscard]] bool setupRenderPacket(FrameData &frameData, const RenderPacket &renderPacket, unsigned int currentCameraEntity, float aspect) const;
     bool addDirectionalLight(DirectionalLight* light);

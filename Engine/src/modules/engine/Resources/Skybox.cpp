@@ -68,6 +68,12 @@ bool Skybox::unload() {
     frameNumber = INVALID_ID_U64;
 
     GeometryUtils::destroyConfig(&config.geometryConfig);
+    if (!config.name.isEmpty()) {
+        if (map.texture) {
+            SystemManager::getSystem<TextureSystem>(SYSTEM_TYPE_TEXTURE)->releaseTexture(config.name);
+        }
+        config.name.destroy();
+    }
     SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->releaseGeometry(*geometry);
 
     return true;

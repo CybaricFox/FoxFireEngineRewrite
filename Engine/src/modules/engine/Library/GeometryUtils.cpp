@@ -147,7 +147,7 @@ void GeometryUtils::destroyConfig(GeometryConfig *config) {
     config->vertices.shutdown();
     config->indices.shutdown();
 
-    config->materialName.clear();
-    config->materialPath.clear();
-    config->name.clear();
+    config->materialName.destroy();
+    config->materialPath.destroy();
+    config->name.destroy();
 }

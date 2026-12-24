@@ -32,7 +32,7 @@ bool ImageLoader::load(const String name, Resource &outResource, const String ba
     const String extensions[IMAGE_EXTENSION_COUNT] = {".tga", ".png", ".jpg", ".bmp", ".JPG"};
     bool found = false;
     for (const auto & extension : extensions) {
-        finalPath = basePath + "/" + path + "/" += name + extension;
+        finalPath = basePath + "/" + path + "/" + name + extension;
         if (std::filesystem::exists(finalPath.getAsCharString())) {
             found = true;
             break;

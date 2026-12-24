@@ -164,6 +164,32 @@ bool MaterialSystem::initializeSystem(ISystemConfig *newConfig) {
         return false;
     }
 
+    Shader* shader = shaderSystem->getShader("Fox_Fire_Material_Shader");
+    materialShaderId = shader->getId();
+    materialLocations.projection = shaderSystem->getUniformIndex(*shader, "projection");
+    materialLocations.view = shaderSystem->getUniformIndex(*shader, "view");
+    materialLocations.viewPosition = shaderSystem->getUniformIndex(*shader, "view_position");
+    materialLocations.ambientColor = shaderSystem->getUniformIndex(*shader, "ambient_color");
+    materialLocations.diffuseColor = shaderSystem->getUniformIndex(*shader, "diffuse_color");
+    materialLocations.diffuseTexture = shaderSystem->getUniformIndex(*shader, "diffuse_texture");
+    materialLocations.specularTexture = shaderSystem->getUniformIndex(*shader, "specular_texture");
+    materialLocations.normalTexture = shaderSystem->getUniformIndex(*shader, "normal_texture");
+    materialLocations.shine = shaderSystem->getUniformIndex(*shader, "shine");
+    materialLocations.model = shaderSystem->getUniformIndex(*shader, "model");
+    materialLocations.renderMode = shaderSystem->getUniformIndex(*shader, "mode");
+    materialLocations.directionalLight = shaderSystem->getUniformIndex(*shader, "directional_light");
+    materialLocations.pointLights = shaderSystem->getUniformIndex(*shader, "point_lights");
+    materialLocations.pointLightCount = shaderSystem->getUniformIndex(*shader, "point_light_count");
+
+    shader = shaderSystem->getShader("Fox_Fire_UI_Shader");
+    uiShaderId = shader->getId();
+    uiShaderLocations.projection = shaderSystem->getUniformIndex(*shader, "projection");
+    uiShaderLocations.view = shaderSystem->getUniformIndex(*shader, "view");
+    uiShaderLocations.diffuseColor = shaderSystem->getUniformIndex(*shader, "diffuse_color");
+    uiShaderLocations.diffuseTexture = shaderSystem->getUniformIndex(*shader, "diffuse_texture");
+    uiShaderLocations.model = shaderSystem->getUniformIndex(*shader, "model");
+
+
     return true;
 }
 
@@ -217,32 +243,6 @@ Material & MaterialSystem::acquireMaterial(const MaterialResourceData &newConfig
     if (!loadMaterial(newConfig, *material)) {
         Logger::logError("Failed to load material: " + newConfig.name);
         return defaultMaterial;
-    }
-
-    Shader* shader = shaderSystem->getShader(material->shaderId);
-    if (materialShaderId == INVALID_ID_U32 && newConfig.shaderName == "Fox_Fire_Material_Shader") {
-        materialShaderId = shader->getId();
-        materialLocations.projection = shaderSystem->getUniformIndex(*shader, "projection");
-        materialLocations.view = shaderSystem->getUniformIndex(*shader, "view");
-        materialLocations.viewPosition = shaderSystem->getUniformIndex(*shader, "view_position");
-        materialLocations.ambientColor = shaderSystem->getUniformIndex(*shader, "ambient_color");
-        materialLocations.diffuseColor = shaderSystem->getUniformIndex(*shader, "diffuse_color");
-        materialLocations.diffuseTexture = shaderSystem->getUniformIndex(*shader, "diffuse_texture");
-        materialLocations.specularTexture = shaderSystem->getUniformIndex(*shader, "specular_texture");
-        materialLocations.normalTexture = shaderSystem->getUniformIndex(*shader, "normal_texture");
-        materialLocations.shine = shaderSystem->getUniformIndex(*shader, "shine");
-        materialLocations.model = shaderSystem->getUniformIndex(*shader, "model");
-        materialLocations.renderMode = shaderSystem->getUniformIndex(*shader, "mode");
-        materialLocations.directionalLight = shaderSystem->getUniformIndex(*shader, "directional_light");
-        materialLocations.pointLights = shaderSystem->getUniformIndex(*shader, "point_lights");
-        materialLocations.pointLightCount = shaderSystem->getUniformIndex(*shader, "point_light_count");
-    } else if (uiShaderId == INVALID_ID_U32 && newConfig.shaderName == "Fox_Fire_UI_Shader"){
-        uiShaderId = shader->getId();
-        uiShaderLocations.projection = shaderSystem->getUniformIndex(*shader, "projection");
-        uiShaderLocations.view = shaderSystem->getUniformIndex(*shader, "view");
-        uiShaderLocations.diffuseColor = shaderSystem->getUniformIndex(*shader, "diffuse_color");
-        uiShaderLocations.diffuseTexture = shaderSystem->getUniformIndex(*shader, "diffuse_texture");
-        uiShaderLocations.model = shaderSystem->getUniformIndex(*shader, "model");
     }
 
     if (material->generation == INVALID_ID_U32) {

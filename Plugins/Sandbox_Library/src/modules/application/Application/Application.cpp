@@ -20,11 +20,143 @@
 static constexpr float moveSpeed = 50.0f;
 
 void Application::loadScene(const GameInstance& instance) {
-    if (!bSceneLoaded) {
-        Logger::logDebug("Loading models");
-        bSceneLoaded = true;
+    ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
 
-        ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
+    if (state.mainScene.getState() < SCENE_STATE_LOADING) {
+        Logger::logDebug("Loading scene");
+
+        //Create Scene
+        if (!state.mainScene.create(nullptr)) {
+            Logger::logFatal("Failed to create main scene");
+            return;
+        }
+
+        //Add objects to scene
+        SkyboxConfig skyboxConfig{};
+        skyboxConfig.name = "Maxwell_Skybox";
+        if (!state.skybox.create(skyboxConfig)) {
+            Logger::logError("Failed to create skybox.");
+            return;
+        }
+        if (!state.mainScene.addSkybox(&state.skybox)) {
+            Logger::logFatal("Failed to add skybox to main scene.");
+            return;
+        }
+
+        //Cube 1
+        state.worldEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
+        Mesh &cube1Mesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[0]);
+        MeshConfig cube1MeshConfig{};
+        cube1MeshConfig.geometryCount = 1;
+        cube1MeshConfig.geometryConfigs = FF_Memory::ff_allocate_recursive<GeometryConfig>(
+            ARRAY, cube1MeshConfig.geometryCount);
+        SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(
+            10, 10, 10, 1, 1, "Test_Cube_1", "MaterialTemplate", cube1MeshConfig.geometryConfigs[0]);
+        if (!MeshUtils::createMesh(cube1MeshConfig, cube1Mesh)) {
+            Logger::logFatal("Failed to create cube mesh 1.");
+            return;
+        }
+        if (!state.mainScene.addEntity(state.worldEntities[0])) {
+            Logger::logFatal("Failed to add entity 0 to main scene.");
+            return;
+        }
+        //Cube 2
+        state.worldEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
+        Mesh &cube2Mesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[1]);
+        MeshConfig cube2MeshConfig{};
+        cube2MeshConfig.geometryCount = 1;
+        cube2MeshConfig.geometryConfigs = FF_Memory::ff_allocate_recursive<GeometryConfig>(
+            ARRAY, cube2MeshConfig.geometryCount);
+        SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(
+            5, 5, 5, 1, 1, "Test_Cube_2", "MaterialTemplate", cube2MeshConfig.geometryConfigs[0]);
+        if (!MeshUtils::createMesh(cube2MeshConfig, cube2Mesh)) {
+            Logger::logFatal("Failed to create cube mesh 2.");
+            return;
+        }
+        if (!state.mainScene.addEntity(state.worldEntities[1])) {
+            Logger::logFatal("Failed to add entity 1 to main scene.");
+            return;
+        }
+        Transform &world2Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]);
+        world2Transform.parent = state.worldEntities[0];
+        world2Transform.position = Vector3f{10, 0, 1};
+        world2Transform.bIsDirty = true;
+        //Cube 3
+        state.worldEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
+        Mesh &cube3Mesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[2]);
+        MeshConfig cube3MeshConfig{};
+        cube3MeshConfig.geometryCount = 1;
+        cube3MeshConfig.geometryConfigs = FF_Memory::ff_allocate_recursive<GeometryConfig>(
+            ARRAY, cube3MeshConfig.geometryCount);
+        SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(
+            2, 2, 2, 1, 1, "Test_Cube_3", "MaterialTemplate", cube3MeshConfig.geometryConfigs[0]);
+        if (!MeshUtils::createMesh(cube3MeshConfig, cube3Mesh)) {
+            Logger::logFatal("Failed to create cube mesh 3.");
+            return;
+        }
+        if (!state.mainScene.addEntity(state.worldEntities[2])) {
+            Logger::logFatal("Failed to add entity 3 to main scene.");
+            return;
+        }
+        Transform &world3Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]);
+        world3Transform.position = Vector3f{5, 0, 1};
+        world3Transform.parent = state.worldEntities[1];
+        world3Transform.bIsDirty = true;
+
+        //Create point light entities and directional light
+        state.directionalLight = {
+            {0.8f, 0.8f, 0.8f, 1.0f},
+            {-0.57735f, -0.57735f, -0.57735f, 0.0f}
+        };
+        if (!state.mainScene.addDirectionalLight(&state.directionalLight)) {
+            Logger::logError("Failed to add directional light to main scene.");
+        }
+
+        state.pointLightEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
+        PointLightComponent &pointLightComponent = *EntityComponentSystem::addComponent<PointLightComponent>(
+            state.pointLightEntities[0]);
+        pointLightComponent.pointLight = {
+            {1.0f, 0.0f, 0.0f, 1.0f},
+            {-5.5f, 0.0f, -5.5f, 0.0f},
+            1.0f,
+            0.35f,
+            0.44f
+        };
+        state.mainScene.addEntity(state.pointLightEntities[0]);
+
+        state.pointLightEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
+        PointLightComponent &pointLightComponent1 = *EntityComponentSystem::addComponent<PointLightComponent>(
+            state.pointLightEntities[1]);
+        pointLightComponent1.pointLight = {
+            {0.0f, 1.0f, 0.0f, 1.0f},
+            {5.5f, 0.0f, -5.5f, 0.0f},
+            1.0f,
+            0.35f,
+            0.44f
+        };
+        state.mainScene.addEntity(state.pointLightEntities[1]);
+
+        state.pointLightEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
+        PointLightComponent &pointLightComponent2 = *EntityComponentSystem::addComponent<PointLightComponent>(
+            state.pointLightEntities[2]);
+        pointLightComponent2.pointLight = {
+            {0.0f, 0.0f, 1.0f, 1.0f},
+            {-5.5f, 0.0f, 5.5f, 0.0f},
+            1.0f,
+            0.35f,
+            0.44f
+        };
+        state.mainScene.addEntity(state.pointLightEntities[2]);
+
+        //Finish loading scene
+        if (!state.mainScene.initialize()) {
+            Logger::logFatal("Failed to initialize main scene.");
+            return;
+        }
+        if (!state.mainScene.load()) {
+            Logger::logFatal("Failed to initialize main scene");
+            return;
+        }
 
         state.worldEntities[3] = EntityComponentSystem::createEntity("Basic_Entity");
         Mesh& maxwellMesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[3]);
@@ -47,10 +179,15 @@ void Application::loadScene(const GameInstance& instance) {
 
 void Application::unloadScene(const GameInstance& instance) {
     ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
-    if (bSceneLoaded) {
-        Logger::logDebug("Unloading scene");
-        bSceneLoaded = false;
-        state.bUnloadTriggered = true;
+    if (state.mainScene.getState() == SCENE_STATE_LOADED) {
+        state.mainScene.startUnload();
+
+        for (unsigned int& entity : state.worldEntities) {
+            entity = INVALID_ID_U32;
+        }
+        for (unsigned int& entity : state.pointLightEntities) {
+            entity = INVALID_ID_U32;
+        }
     }
 }
 
@@ -355,10 +492,11 @@ void Application::shutdown(GameInstance& instance, FrameData& frameData) {
     ApplicationState& state = *reinterpret_cast<ApplicationState *>(instance.state);
     ApplicationFrameData& applicationFrameData = *static_cast<ApplicationFrameData *>(frameData.applicationFrameData);
 
-    state.skybox.shutdown();
     state.bitmapText.destroy();
     state.systemText.destroy();
-    state.mainScene.shutdown();
+    if (state.mainScene.getState() != SCENE_STATE_UNINITIALIZED) {
+        state.mainScene.unload();
+    }
 
     swapTextureEvent.destroyEvent();
 
@@ -380,130 +518,6 @@ bool Application::startup(GameInstance& instance) {
     for (unsigned int i = 0; i < 10; i++) {
         state.worldEntities[i] = INVALID_ID_U32;
         state.uiEntities[i] = INVALID_ID_U32;
-    }
-
-    //Create Scene
-    if (!state.mainScene.create(nullptr)) {
-        Logger::logFatal("Failed to create main scene");
-        return false;
-    }
-
-    //Add objects to scene
-    SkyboxConfig skyboxConfig{};
-    skyboxConfig.name = "Maxwell_Skybox";
-    if (!state.skybox.create(skyboxConfig)) {
-        Logger::logError("Failed to create skybox.");
-        return false;
-    }
-    if (!state.mainScene.addSkybox(&state.skybox)) {
-        Logger::logFatal("Failed to add skybox to main scene.");
-        return false;
-    }
-
-    //Cube 1
-    state.worldEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
-    Mesh& cube1Mesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[0]);
-    MeshConfig cube1MeshConfig{};
-    cube1MeshConfig.geometryCount = 1;
-    cube1MeshConfig.geometryConfigs = FF_Memory::ff_allocate_recursive<GeometryConfig>(ARRAY, cube1MeshConfig.geometryCount);
-    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(10, 10, 10, 1, 1, "Test_Cube_1", "MaterialTemplate", cube1MeshConfig.geometryConfigs[0]);
-    if (!MeshUtils::createMesh(cube1MeshConfig, cube1Mesh)) {
-        Logger::logFatal("Failed to create cube mesh 1.");
-        return false;
-    }
-    if (!state.mainScene.addEntity(state.worldEntities[0])) {
-        Logger::logFatal("Failed to add entity 0 to main scene.");
-        return false;
-    }
-    //Cube 2
-    state.worldEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
-    Mesh& cube2Mesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[1]);
-    MeshConfig cube2MeshConfig{};
-    cube2MeshConfig.geometryCount = 1;
-    cube2MeshConfig.geometryConfigs = FF_Memory::ff_allocate_recursive<GeometryConfig>(ARRAY, cube2MeshConfig.geometryCount);
-    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(5, 5, 5, 1, 1, "Test_Cube_2", "MaterialTemplate", cube2MeshConfig.geometryConfigs[0]);
-    if (!MeshUtils::createMesh(cube2MeshConfig, cube2Mesh)) {
-        Logger::logFatal("Failed to create cube mesh 2.");
-        return false;
-    }
-    if (!state.mainScene.addEntity(state.worldEntities[1])) {
-        Logger::logFatal("Failed to add entity 1 to main scene.");
-        return false;
-    }
-    Transform& world2Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]);
-    world2Transform.parent = state.worldEntities[0];
-    world2Transform.position = Vector3f{10, 0, 1};
-    world2Transform.bIsDirty = true;
-    //Cube 3
-    state.worldEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
-    Mesh& cube3Mesh = *EntityComponentSystem::getComponent<Mesh>(state.worldEntities[2]);
-    MeshConfig cube3MeshConfig{};
-    cube3MeshConfig.geometryCount = 1;
-    cube3MeshConfig.geometryConfigs = FF_Memory::ff_allocate_recursive<GeometryConfig>(ARRAY, cube3MeshConfig.geometryCount);
-    SystemManager::getSystem<GeometrySystem>(SYSTEM_TYPE_GEOMETRY)->generateCubeConfig(2, 2, 2, 1, 1, "Test_Cube_3", "MaterialTemplate", cube3MeshConfig.geometryConfigs[0]);
-    if (!MeshUtils::createMesh(cube3MeshConfig, cube3Mesh)) {
-        Logger::logFatal("Failed to create cube mesh 3.");
-        return false;
-    }
-    if (!state.mainScene.addEntity(state.worldEntities[2])) {
-        Logger::logFatal("Failed to add entity 3 to main scene.");
-        return false;
-    }
-    Transform& world3Transform = *EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]);
-    world3Transform.position = Vector3f{5, 0, 1};
-    world3Transform.parent = state.worldEntities[1];
-    world3Transform.bIsDirty = true;
-
-    //Create point light entities and directional light
-    state.directionalLight = {
-        {0.8f, 0.8f, 0.8f, 1.0f},
-        {-0.57735f, -0.57735f, -0.57735f, 0.0f}
-    };
-    if (!state.mainScene.addDirectionalLight(&state.directionalLight)) {
-        Logger::logError("Failed to add directional light to main scene.");
-    }
-
-    state.pointLightEntities[0] = EntityComponentSystem::createEntity("Basic_Entity");
-    PointLightComponent& pointLightComponent = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[0]);
-    pointLightComponent.pointLight = {
-        {1.0f, 0.0f, 0.0f, 1.0f},
-        {-5.5f, 0.0f, -5.5f, 0.0f},
-        1.0f,
-        0.35f,
-        0.44f
-    };
-    state.mainScene.addEntity(state.pointLightEntities[0]);
-
-    state.pointLightEntities[1] = EntityComponentSystem::createEntity("Basic_Entity");
-    PointLightComponent& pointLightComponent1 = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[1]);
-    pointLightComponent1.pointLight = {
-        {0.0f, 1.0f, 0.0f, 1.0f},
-        {5.5f, 0.0f, -5.5f, 0.0f},
-        1.0f,
-        0.35f,
-        0.44f
-    };
-    state.mainScene.addEntity(state.pointLightEntities[1]);
-
-    state.pointLightEntities[2] = EntityComponentSystem::createEntity("Basic_Entity");
-    PointLightComponent& pointLightComponent2 = *EntityComponentSystem::addComponent<PointLightComponent>(state.pointLightEntities[2]);
-    pointLightComponent2.pointLight = {
-        {0.0f, 0.0f, 1.0f, 1.0f},
-        {-5.5f, 0.0f, 5.5f, 0.0f},
-        1.0f,
-        0.35f,
-        0.44f
-    };
-    state.mainScene.addEntity(state.pointLightEntities[2]);
-
-    //Finish loading scene
-    if (!state.mainScene.initialize()) {
-        Logger::logFatal("Failed to initialize main scene.");
-        return false;
-    }
-    if (!state.mainScene.load()) {
-        Logger::logFatal("Failed to initialize main scene");
-        return false;
     }
 
     //Create ui text objects
@@ -572,17 +586,19 @@ bool Application::update(GameInstance& instance, FrameData& frameData) {
 
     state.updateClock.start();
 
-    if (state.bUnloadTriggered) {
-        if (!state.mainScene.unload()) {
-            Logger::logError("Failed to unload scene");
+    if (state.mainScene.getState() >= SCENE_STATE_LOADED) {
+        if (!state.mainScene.update(frameData)) {
+            Logger::logWarn("Failed to update main scene.");
         }
-        if (!state.mainScene.shutdown()) {
-            Logger::logError("Failed to shutdown scene");
-        }
-        for (unsigned int & worldEntity : state.worldEntities) {
-            worldEntity = INVALID_ID_U32;
-        }
-        state.bUnloadTriggered = false;
+    }
+
+    if (state.mainScene.getState() == SCENE_STATE_LOADED) {
+        //Rotate the cubes
+        const Quat rotation = QuatUtils::getQuatFromAxisAngle({0, 1, 0}, 0.5f * frameData.deltaTime, false);
+
+        TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[0]), rotation);
+        TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]), rotation);
+        TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]), rotation);
     }
 
     //This is VERY inconsistent do to frame timing inconsistency. This should probably be changed.
@@ -590,14 +606,6 @@ bool Application::update(GameInstance& instance, FrameData& frameData) {
     state.allocationCount = FF_Memory::getAllocationCount();
 
     Camera& camera = *EntityComponentSystem::getComponent<Camera>(state.worldCamera);
-
-    //Rotate the cubes
-    const Quat rotation = QuatUtils::getQuatFromAxisAngle({0, 1, 0}, 0.5f * frameData.deltaTime, false);
-    if (state.worldEntities[0] != INVALID_ID_U32 && state.worldEntities[1] != INVALID_ID_U32 && state.worldEntities[2] != INVALID_ID_U32) {
-        TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[0]), rotation);
-        TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[1]), rotation);
-        TransformUtils::addRotation(*EntityComponentSystem::getComponent<Transform>(state.worldEntities[2]), rotation);
-    }
 
     //Update ui text
     const Vector3f position = CameraUtils::getPosition(camera);

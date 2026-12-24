@@ -4,7 +4,22 @@
 
 #include "String.h"
 
+#include "src/modules/engine/Memory/DynamicArray.h"
 #include "src/modules/engine/Memory/FF_Memory.h"
+
+// struct DebugString {
+//     String* ptr = nullptr;
+//     char* originalMessage = nullptr;
+//
+//     DebugString(String* newPtr, const char* copyMessage) {
+//         ptr = newPtr;
+//         if (strlen(copyMessage) == 0) return;
+//         originalMessage = FF_Memory::ff_allocate_recursive<char>(ARRAY, strlen(copyMessage));
+//         FF_Memory::ff_copy(originalMessage, copyMessage, strlen(copyMessage));
+//     }
+// };
+//
+// static DynamicArray<DebugString> stringDebug{};
 
 void String::destroy() {
     if (string) {
@@ -14,6 +29,15 @@ void String::destroy() {
     }
 
     byteCount = 0;
+
+    // for (unsigned int i = 0; i < stringDebug.getLength(); i++) {
+    //     if (stringDebug[i].ptr == this) {
+    //         stringDebug[i].ptr = nullptr;
+    //         stringDebug[i].originalMessage = nullptr;
+    //         stringDebug.pop(i);
+    //         break;
+    //     }
+    // }
 }
 
 void String::trim() {
@@ -33,7 +57,7 @@ void String::trim() {
         }
     }
 
-    for (int i = byteCount - 1; i > 0; i--) {
+    for (ULong i = byteCount - 1; i > 0; i--) {
         if (!isspace(string[i])) {
             const String temp = substringLeft(i);
             setString(temp.getAsCharString(), temp.getSizeInBytes());
@@ -268,6 +292,11 @@ void String::setString(const char *newString, const ULong bytes) {
     FF_Memory::ff_copy(string, newString, sizeof(char) * byteCount);
 
     string[byteCount] = '\0';
+
+    // if (stringDebug.getCapacity() == 0) {
+    //     stringDebug.initialize(1);
+    // }
+    // stringDebug.push({this, newString});
 }
 
 void String::reserve(const ULong newSize) {
@@ -281,16 +310,31 @@ void String::reserve(const ULong newSize) {
     string[byteCount] = '\0';
 }
 
+// void String::getDebug(ULong allocation, ULong size) {
+//     DynamicArray<DebugString*> important{1};
+//     int counter = 2;
+//     for (DebugString& debugString : stringDebug) {
+//         if (debugString.originalMessage != nullptr) {
+//             if (counter != 0) {
+//                 counter--;
+//                 continue;
+//             }
+//
+//             important.push(&debugString);
+//         }
+//     }
+//
+//     Logger::logInfo("Breakpoint here.");
+// }
+
 String String::operator+(const String &other) const {
     String result{};
 
     if (isEmpty()) return other;
     if (other.isEmpty()) return *this;
 
-    result.byteCount = byteCount + other.getSizeInBytes();
-    result.string = FF_Memory::ff_allocate_recursive<char>( STRING, result.byteCount + 1);
+    result.setString(string, byteCount + other.getSizeInBytes());
 
-    FF_Memory::ff_copy(result.string, string, sizeof(char) * byteCount);
     FF_Memory::ff_copy(&result.string[byteCount], other.string, sizeof(char) * other.getSizeInBytes());
     result.string[result.byteCount] = '\0'; //We could just presume other has this at its end, but its safer to force it here.
 
@@ -300,19 +344,21 @@ String String::operator+(const String &other) const {
 String & String::operator+=(const String &other) {
     if (other.isEmpty()) return *this;
 
-    char* temp = string;
-    const ULong newSize = byteCount + other.getSizeInBytes();
-    string = FF_Memory::ff_allocate_recursive<char>(STRING, newSize + 1);
+    if (byteCount != 0) {
+        const ULong oldByteCount = byteCount;
+        char* temp = FF_Memory::ff_allocate_recursive<char>(ARRAY, oldByteCount);
+        FF_Memory::ff_copy(temp, string, sizeof(char) * oldByteCount);
+        const ULong newSize = oldByteCount + other.getSizeInBytes();
 
-    if (temp) {
-        FF_Memory::ff_copy(string, temp, sizeof(char) * byteCount);
-        FF_Memory::ff_clear(temp, sizeof(char) * (byteCount + 1));
-        FF_Memory::ff_free_recursive<char>(temp, STRING, byteCount + 1);
+        setString(temp, newSize);
+
+        FF_Memory::ff_free_recursive<char>(temp, ARRAY, oldByteCount);
+
+        FF_Memory::ff_copy(&string[oldByteCount], other.string, sizeof(char) * other.getSizeInBytes());
+    } else {
+        setString(other.string, other.getSizeInBytes());
     }
 
-    FF_Memory::ff_copy(&string[byteCount], other.string, sizeof(char) * other.getSizeInBytes());
-
-    byteCount = newSize;
     string[byteCount] = '\0';
 
     return *this;

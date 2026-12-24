@@ -24,6 +24,7 @@
 class FOXFIRE_API String {
 private:
     char* string = nullptr;
+    //Does not include the '\0'
     ULong byteCount = 0;
 
     /**
@@ -35,6 +36,9 @@ private:
 public:
     String() = default;
     ~String() {destroy();}
+
+    //static void getDebug(ULong allocation, ULong size);
+
     explicit String(const ULong newSize) {reserve(newSize);}
     String(const char* newString, const ULong newSize) {setString(newString, newSize);}
 

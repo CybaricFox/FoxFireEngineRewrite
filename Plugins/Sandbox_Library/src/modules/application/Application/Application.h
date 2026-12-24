@@ -15,7 +15,6 @@ struct ApplicationState : BaseApplicationState {
     Skybox skybox{};
     unsigned int worldEntities[10]{};
     unsigned int uiEntities[10]{};
-    bool bModelsLoaded = false;
     UIText bitmapText{};
     UIText systemText{};
     unsigned int hoveredId = 0;
@@ -30,7 +29,6 @@ struct ApplicationState : BaseApplicationState {
     DirectionalLight directionalLight{};
     unsigned int pointLightEntities[3]{};
     Scene mainScene{};
-    bool bUnloadTriggered = false;
 };
 
 struct ApplicationFrameData {
@@ -39,8 +37,6 @@ struct ApplicationFrameData {
 
 class Application final : public IApplication {
 private:
-    bool bSceneLoaded = false;
-
     void loadScene(const GameInstance &instance);
     void unloadScene(const GameInstance &instance);
     bool configureRenderViews(GameInstance &instance);
@@ -48,6 +44,7 @@ private:
     void onVsyncChanged(const String &name) const;
     void vsyncCommand() const;
     void createBasicKeymap(Engine &engine);
+
 
 public:
     Application() {

@@ -196,13 +196,14 @@ String FF_Memory::getMemoryUsage() {
 
     for (unsigned int i = 0; i < MAX_TAGS; i++) {
         float amount = 1;
-        String unit = getUnitForSize(memorySystem->memoryData.taggedAllocations[i], amount);
+        String unit{};
         //Do not include the outString memory when reporting allocation sizes
         if (i == STRING) {
-            unit = getUnitForSize(memorySystem->memoryData.taggedAllocations[i] - (sizeof(char) * outString.getSizeInBytes()), amount);
-            Logger::logDebug(toString(amount));
+            //String::getDebug(memorySystem->memoryData.taggedAllocations[i], memorySystem->memoryData.taggedAllocations[i] - ((sizeof(char) * (outString.getSizeInBytes() + 1)) + (sizeof(char) * (title.getSizeInBytes() + 1))));
+            unit = getUnitForSize(memorySystem->memoryData.taggedAllocations[i] - ((sizeof(char) * (outString.getSizeInBytes() + 1)) + (sizeof(char) * (title.getSizeInBytes() + 1))), amount);
+        } else {
+            unit = getUnitForSize(memorySystem->memoryData.taggedAllocations[i], amount);
         }
-
 
         if (amount == 0) continue;
 

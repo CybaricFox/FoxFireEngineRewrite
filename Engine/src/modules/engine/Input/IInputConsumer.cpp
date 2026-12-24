@@ -30,7 +30,6 @@ void IInputConsumer::onInput(const Keys key, const unsigned int modifiers) {
                     string = " ";
                 } else {
                     string = string.substringLeft(string.getSizeInBytes() - 2);
-                    string.trim();
                 }
 
                 entry.setText(string);
